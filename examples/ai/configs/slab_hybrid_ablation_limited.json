@@ -1,0 +1,6 @@
+{
+  "base_training_config": "examples/ai/configs/slab_hybrid_train_limited.json",
+  "output_directory": "output/ai/slab_hybrid_ablation_limited",
+  "overwrite_output": true,
+  "physics_weights": [0.0, 0.05, 0.2]
+}

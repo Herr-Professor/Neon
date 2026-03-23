@@ -1,0 +1,31 @@
+{
+  "checkpoint_path": "output/ai/slab_surrogate/best_checkpoint.pt",
+  "dataset_metadata_path": "output/ai/slab_family_dataset/dataset_metadata.json",
+  "output_directory": "output/ai/slab_inverse_design",
+  "objective": {
+    "wavelength": 0.84,
+    "targets": {
+      "normalized_transmission": 0.55,
+      "normalized_peak_intensity": 1.8
+    },
+    "weights": {
+      "normalized_transmission": 1.0,
+      "normalized_peak_intensity": 0.35
+    }
+  },
+  "search_grid": {
+    "thickness": {
+      "min": 0.12,
+      "max": 0.46,
+      "count": 41
+    },
+    "epsilon_real": {
+      "min": 1.4,
+      "max": 4.0,
+      "count": 41
+    }
+  },
+  "reevaluate_top_k": 5,
+  "overwrite_output": true,
+  "write_vtk": false
+}

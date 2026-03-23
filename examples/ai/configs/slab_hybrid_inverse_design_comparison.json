@@ -1,0 +1,7 @@
+{
+  "baseline_config_path": "examples/ai/configs/slab_inverse_design_demo.json",
+  "hybrid_config_path": "examples/ai/configs/slab_hybrid_inverse_design_demo.json",
+  "enhanced_config_path": "examples/ai/configs/slab_hybrid_inverse_design_enhanced.json",
+  "output_directory": "output/ai/slab_inverse_design_comparison",
+  "overwrite_output": true
+}

@@ -1,0 +1,8 @@
+{
+  "ensemble_manifest_path": "output/ai/slab_surrogate_ensemble/ensemble_manifest.json",
+  "dataset_directory": "output/ai/slab_family_dataset",
+  "ood_dataset_directory": "output/ai/slab_family_dataset_ood",
+  "output_directory": "output/ai/slab_surrogate_ensemble_eval",
+  "evaluate_splits": ["val", "test"],
+  "overwrite_output": true
+}

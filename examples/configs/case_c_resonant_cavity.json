@@ -1,0 +1,72 @@
+{
+  "simulation": {
+    "name": "case_c_resonant_cavity",
+    "output_directory": "output/case_c_resonant_cavity",
+    "verbose": true,
+    "write_vtk": false
+  },
+  "grid": {
+    "nx": 201,
+    "ny": 81,
+    "dx": 0.01,
+    "dy": 0.01
+  },
+  "physics": {
+    "wavelength": 0.74,
+    "background_permittivity": 1.0,
+    "absorbing_layer": {
+      "enabled": true,
+      "mode": "pml",
+      "sponge": {
+        "cells": 18,
+        "strength": 3.2,
+        "polynomial_order": 2
+      },
+      "pml": {
+        "cells": 18,
+        "max_stretch": 2.4,
+        "polynomial_order": 3
+      }
+    }
+  },
+  "structures": [
+    {
+      "type": "rectangle",
+      "name": "mirror_left",
+      "center": [0.82, 0.4],
+      "size": [0.08, 0.44],
+      "permittivity": 9.0
+    },
+    {
+      "type": "rectangle",
+      "name": "mirror_right",
+      "center": [1.06, 0.4],
+      "size": [0.08, 0.44],
+      "permittivity": 9.0
+    }
+  ],
+  "source": {
+    "type": "plane_wave_line",
+    "amplitude": 3.0,
+    "x_index": 12,
+    "y_min_index": 18,
+    "y_max_index": 62,
+    "incident_angle_deg": 0.0,
+    "phase_origin_x": 0.0,
+    "phase_origin_y": 0.4
+  },
+  "monitors": {
+    "enabled": true,
+    "left_x_index": 36,
+    "right_x_index": 164,
+    "y_min_index": 18,
+    "y_max_index": 62
+  },
+  "solver": {
+    "type": "sparse_lu"
+  },
+  "sweep": {
+    "enabled": true,
+    "wavelengths": [0.66, 0.69, 0.72, 0.75, 0.78, 0.81]
+  }
+}

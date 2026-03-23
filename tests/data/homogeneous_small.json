@@ -1,0 +1,51 @@
+{
+  "simulation": {
+    "name": "homogeneous_small",
+    "output_directory": "output/tests/homogeneous_small"
+  },
+  "grid": {
+    "nx": 81,
+    "ny": 41,
+    "dx": 0.025,
+    "dy": 0.025
+  },
+  "physics": {
+    "wavelength": 0.7,
+    "background_permittivity": 1.0,
+    "absorbing_layer": {
+      "enabled": true,
+      "mode": "pml",
+      "sponge": {
+        "cells": 8,
+        "strength": 2.5,
+        "polynomial_order": 2
+      },
+      "pml": {
+        "cells": 8,
+        "max_stretch": 2.0,
+        "polynomial_order": 2
+      }
+    }
+  },
+  "structures": [],
+  "source": {
+    "type": "plane_wave_line",
+    "amplitude": 4.0,
+    "x_index": 6,
+    "y_min_index": 10,
+    "y_max_index": 30,
+    "incident_angle_deg": 0.0,
+    "phase_origin_x": 0.0,
+    "phase_origin_y": 0.5
+  },
+  "monitors": {
+    "enabled": true,
+    "left_x_index": 16,
+    "right_x_index": 60,
+    "y_min_index": 10,
+    "y_max_index": 30
+  },
+  "solver": {
+    "type": "sparse_lu"
+  }
+}

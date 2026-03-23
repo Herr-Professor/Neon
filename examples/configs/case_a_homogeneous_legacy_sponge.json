@@ -1,0 +1,54 @@
+{
+  "simulation": {
+    "name": "case_a_homogeneous_legacy_sponge",
+    "output_directory": "output/case_a_homogeneous_legacy_sponge",
+    "verbose": true,
+    "write_vtk": false
+  },
+  "grid": {
+    "nx": 161,
+    "ny": 81,
+    "dx": 0.01,
+    "dy": 0.01
+  },
+  "physics": {
+    "wavelength": 0.65,
+    "background_permittivity": 1.0,
+    "absorbing_layer": {
+      "enabled": true,
+      "mode": "sponge",
+      "sponge": {
+        "cells": 16,
+        "strength": 3.0,
+        "polynomial_order": 2
+      },
+      "pml": {
+        "cells": 16,
+        "max_stretch": 2.0,
+        "polynomial_order": 3
+      }
+    }
+  },
+  "structures": [],
+  "source": {
+    "type": "plane_wave_line",
+    "amplitude": 3.0,
+    "x_index": 10,
+    "y_min_index": 18,
+    "y_max_index": 62,
+    "incident_angle_deg": 0.0,
+    "phase_origin_x": 0.0,
+    "phase_origin_y": 0.4
+  },
+  "monitors": {
+    "enabled": true,
+    "left_x_index": 30,
+    "right_x_index": 130,
+    "y_min_index": 18,
+    "y_max_index": 62
+  },
+  "solver": {
+    "type": "sparse_lu"
+  }
+}
+

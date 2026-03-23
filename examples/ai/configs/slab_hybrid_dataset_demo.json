@@ -1,0 +1,12 @@
+{
+  "scalar_dataset_directory": "output/ai/slab_family_dataset",
+  "output_directory": "output/ai/slab_hybrid_dataset",
+  "crop": {
+    "x_min": 0.18,
+    "x_max": 1.62
+  },
+  "interface_exclusion_cells": 2,
+  "edge_exclusion_cells": 1,
+  "overwrite_output": true,
+  "preview_design_ids": ["design_0000", "design_0001"]
+}

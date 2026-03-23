@@ -1,0 +1,11 @@
+{
+  "baseline_training_config": "examples/ai/configs/slab_surrogate_train.json",
+  "hybrid_training_config": "examples/ai/configs/slab_hybrid_train.json",
+  "baseline_ood_dataset_directory": "output/ai/slab_family_dataset_ood",
+  "hybrid_ood_dataset_directory": "output/ai/slab_hybrid_dataset_ood",
+  "output_directory": "output/ai/slab_hybrid_data_efficiency",
+  "overwrite_output": true,
+  "train_design_counts": [2, 4, 6, 8, 10, 12],
+  "subset_seeds": [101, 202, 303],
+  "physics_weights": [0.0, 0.05, 0.2]
+}

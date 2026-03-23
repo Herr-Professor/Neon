@@ -1,0 +1,22 @@
+{
+  "dataset_directory": "output/ai/slab_family_dataset",
+  "experiment_directory": "output/ai/slab_surrogate_limited",
+  "seed": 11,
+  "overwrite_output": true,
+  "model": {
+    "hidden_sizes": [64, 64],
+    "activation": "relu",
+    "dropout": 0.0
+  },
+  "training": {
+    "epochs": 250,
+    "batch_size": 16,
+    "learning_rate": 0.001,
+    "weight_decay": 1e-06,
+    "device": "cpu",
+    "early_stopping_patience": 40
+  },
+  "data_subset": {
+    "train": 4
+  }
+}

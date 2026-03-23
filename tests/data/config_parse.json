@@ -1,0 +1,52 @@
+{
+  "simulation": {
+    "name": "config_parse",
+    "output_directory": "output/test_config"
+  },
+  "grid": {
+    "nx": 41,
+    "ny": 19,
+    "dx": 0.05,
+    "dy": 0.05
+  },
+  "physics": {
+    "wavelength": 0.8,
+    "background_permittivity": 1.0,
+    "absorbing_layer": {
+      "enabled": true,
+      "cells": 6,
+      "strength": 1.5,
+      "polynomial_order": 2
+    }
+  },
+  "structures": [
+    {
+      "type": "rectangle",
+      "name": "probe",
+      "center": [1.0, 0.45],
+      "size": [0.2, 0.2],
+      "permittivity": 2.25
+    }
+  ],
+  "source": {
+    "type": "plane_wave_line",
+    "amplitude": 1.0,
+    "x_index": 4,
+    "y_min_index": 1,
+    "y_max_index": -2,
+    "incident_angle_deg": 0.0,
+    "phase_origin_x": 0.0,
+    "phase_origin_y": 0.45
+  },
+  "monitors": {
+    "enabled": true,
+    "left_x_index": 8,
+    "right_x_index": -2,
+    "y_min_index": 1,
+    "y_max_index": -2
+  },
+  "solver": {
+    "type": "sparse_lu"
+  }
+}
+

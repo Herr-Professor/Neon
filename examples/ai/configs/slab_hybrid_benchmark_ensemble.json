@@ -1,0 +1,8 @@
+{
+  "model_family": "hybrid",
+  "model_label": "Model B",
+  "base_config_path": "examples/ai/configs/slab_hybrid_train_benchmark.json",
+  "output_directory": "output/ai/slab_hybrid_benchmark_ensemble",
+  "member_seeds": [7, 9, 11, 13, 15],
+  "overwrite_output": true
+}

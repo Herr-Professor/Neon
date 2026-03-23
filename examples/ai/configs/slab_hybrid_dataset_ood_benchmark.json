@@ -1,0 +1,17 @@
+{
+  "scalar_dataset_directory": "output/ai/slab_family_dataset_ood",
+  "output_directory": "output/ai/slab_hybrid_dataset_ood_benchmark",
+  "scalar_target_columns": [
+    "benchmark_normalized_transmission",
+    "benchmark_normalized_reflection",
+    "normalized_peak_intensity"
+  ],
+  "crop": {
+    "x_min": 0.18,
+    "x_max": 1.62
+  },
+  "interface_exclusion_cells": 2,
+  "edge_exclusion_cells": 1,
+  "overwrite_output": true,
+  "preview_design_ids": []
+}

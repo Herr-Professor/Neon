@@ -1,0 +1,41 @@
+{
+  "scalar_dataset_directory": "output/ai/slab_family_dataset",
+  "ood_dataset_directory": "output/ai/slab_family_dataset_ood",
+  "output_directory": "output/ai/slab_passive_vs_active_abc",
+  "target_columns": [
+    "benchmark_normalized_transmission",
+    "benchmark_normalized_reflection",
+    "normalized_peak_intensity"
+  ],
+  "initial_selection_seeds": [7],
+  "models": [
+    {
+      "model_label": "Model A",
+      "model_family": "baseline",
+      "base_train_config_path": "examples/ai/configs/slab_surrogate_train_active.json"
+    },
+    {
+      "model_label": "Model B",
+      "model_family": "hybrid",
+      "base_train_config_path": "examples/ai/configs/slab_hybrid_train_benchmark_active.json",
+      "hybrid_dataset_config_path": "examples/ai/configs/slab_hybrid_dataset_benchmark.json"
+    },
+    {
+      "model_label": "Model C",
+      "model_family": "hybrid",
+      "base_train_config_path": "examples/ai/configs/slab_hybrid_train_enhanced_benchmark_active.json",
+      "hybrid_dataset_config_path": "examples/ai/configs/slab_hybrid_dataset_benchmark.json"
+    }
+  ],
+  "policies": ["random", "uncertainty"],
+  "active_learning": {
+    "initial_train_designs": 4,
+    "acquire_designs_per_round": 2,
+    "num_rounds": 1,
+    "ensemble_size": 3,
+    "ensemble_seed_start": 7,
+    "ensemble_seed_stride": 2
+  },
+  "overwrite_output": true,
+  "write_vtk": false
+}

@@ -1,0 +1,52 @@
+{
+  "simulation": {
+    "name": "config_parse_pml",
+    "output_directory": "output/test_config_pml",
+    "write_vtk": true
+  },
+  "grid": {
+    "nx": 51,
+    "ny": 25,
+    "dx": 0.04,
+    "dy": 0.04
+  },
+  "physics": {
+    "wavelength": 0.9,
+    "background_permittivity": 1.0,
+    "absorbing_layer": {
+      "enabled": true,
+      "mode": "pml",
+      "sponge": {
+        "cells": 8,
+        "strength": 2.0,
+        "polynomial_order": 2
+      },
+      "pml": {
+        "cells": 10,
+        "max_stretch": 1.8,
+        "polynomial_order": 3
+      }
+    }
+  },
+  "structures": [],
+  "source": {
+    "type": "plane_wave_line",
+    "amplitude": 1.0,
+    "x_index": 4,
+    "y_min_index": 2,
+    "y_max_index": -3
+  },
+  "monitors": {
+    "enabled": true,
+    "left_x_index": 10,
+    "right_x_index": -4,
+    "y_min_index": 2,
+    "y_max_index": -3
+  },
+  "solver": {
+    "type": "bicgstab",
+    "tolerance": 1e-9,
+    "max_iterations": 1500,
+    "allow_fallback_to_sparse_lu": false
+  }
+}

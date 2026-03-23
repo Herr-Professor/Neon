@@ -1,0 +1,26 @@
+{
+  "scalar_dataset_directory": "output/ai/slab_family_dataset",
+  "ood_dataset_directory": "output/ai/slab_family_dataset_ood",
+  "output_directory": "output/ai/slab_active_learning_model_c",
+  "model_family": "hybrid",
+  "model_label": "Model C",
+  "base_train_config_path": "examples/ai/configs/slab_hybrid_train_enhanced_benchmark_active.json",
+  "hybrid_dataset_config_path": "examples/ai/configs/slab_hybrid_dataset_benchmark.json",
+  "target_columns": [
+    "benchmark_normalized_transmission",
+    "benchmark_normalized_reflection",
+    "normalized_peak_intensity"
+  ],
+  "active_learning": {
+    "initial_train_designs": 4,
+    "acquire_designs_per_round": 2,
+    "num_rounds": 1,
+    "acquisition_policy": "uncertainty",
+    "selection_seed": 7,
+    "ensemble_size": 3,
+    "ensemble_seed_start": 7,
+    "ensemble_seed_stride": 2
+  },
+  "overwrite_output": true,
+  "write_vtk": false
+}

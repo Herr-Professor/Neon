@@ -1,0 +1,15 @@
+{
+  "model_family": "baseline",
+  "model_label": "Model A",
+  "base_config_path": "examples/ai/configs/slab_surrogate_train.json",
+  "output_directory": "output/ai/slab_surrogate_ensemble",
+  "target_columns": [
+    "benchmark_normalized_transmission",
+    "benchmark_normalized_reflection",
+    "normalized_peak_intensity"
+  ],
+  "ensemble_size": 5,
+  "seed_start": 7,
+  "seed_stride": 2,
+  "overwrite_output": true
+}

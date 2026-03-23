@@ -1,0 +1,8 @@
+{
+  "ensemble_manifest_path": "output/ai/slab_hybrid_benchmark_ensemble/ensemble_manifest.json",
+  "dataset_directory": "output/ai/slab_hybrid_dataset_benchmark",
+  "ood_dataset_directory": "output/ai/slab_hybrid_dataset_ood_benchmark",
+  "output_directory": "output/ai/slab_hybrid_benchmark_ensemble_eval",
+  "evaluate_splits": ["val", "test"],
+  "overwrite_output": true
+}

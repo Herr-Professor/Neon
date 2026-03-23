@@ -1,0 +1,64 @@
+{
+  "simulation": {
+    "name": "case_d_plasmonic_inclusion",
+    "output_directory": "output/case_d_plasmonic_inclusion",
+    "verbose": true,
+    "write_vtk": true
+  },
+  "grid": {
+    "nx": 181,
+    "ny": 121,
+    "dx": 0.008,
+    "dy": 0.008
+  },
+  "physics": {
+    "wavelength": 0.6,
+    "background_permittivity": 1.0,
+    "absorbing_layer": {
+      "enabled": true,
+      "mode": "pml",
+      "sponge": {
+        "cells": 18,
+        "strength": 3.0,
+        "polynomial_order": 2
+      },
+      "pml": {
+        "cells": 18,
+        "max_stretch": 2.4,
+        "polynomial_order": 3
+      }
+    }
+  },
+  "structures": [
+    {
+      "type": "circle",
+      "name": "plasmonic_particle",
+      "center": [0.72, 0.48],
+      "radius": 0.08,
+      "permittivity": {
+        "real": -4.0,
+        "imag": 0.4
+      }
+    }
+  ],
+  "source": {
+    "type": "plane_wave_line",
+    "amplitude": 2.8,
+    "x_index": 12,
+    "y_min_index": 24,
+    "y_max_index": 96,
+    "incident_angle_deg": 0.0,
+    "phase_origin_x": 0.0,
+    "phase_origin_y": 0.48
+  },
+  "monitors": {
+    "enabled": true,
+    "left_x_index": 36,
+    "right_x_index": 144,
+    "y_min_index": 24,
+    "y_max_index": 96
+  },
+  "solver": {
+    "type": "sparse_lu"
+  }
+}

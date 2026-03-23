@@ -1,0 +1,9 @@
+{
+  "checkpoint_path": "output/ai/slab_hybrid_limited/best_checkpoint.pt",
+  "dataset_directory": "output/ai/slab_hybrid_dataset",
+  "ood_dataset_directory": "output/ai/slab_hybrid_dataset_ood",
+  "output_directory": "output/ai/slab_hybrid_eval_limited",
+  "evaluate_splits": ["test"],
+  "overwrite_output": true,
+  "baseline_checkpoint_path": "output/ai/slab_surrogate_limited/best_checkpoint.pt"
+}
