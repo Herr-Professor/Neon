@@ -1,6 +1,6 @@
 # Neon
 
-Neon is a C++20 scalar 2D frequency-domain Helmholtz solver with a Python ML layer for slab-family surrogate, hybrid, uncertainty, and inverse-design experiments on a controlled benchmark. It is for researchers who want an end-to-end codebase they can validate, rerun, and inspect without replacing the direct PDE solver as the reference path. The repository is organized around one question: does this training pipeline produce a surrogate model you can actually trust? It is not a full-vector Maxwell solver or a general photonics toolkit.
+Neon is a scalar 2D frequency-domain Helmholtz solver with a ML layer for slab-family surrogate, hybrid, uncertainty, and inverse-design experiments on a controlled benchmark. It is for researchers who want an end-to-end codebase they can validate, rerun, and inspect without replacing the direct PDE solver as the reference path. The repository is organized around one question: does this training pipeline produce a surrogate model you can actually trust? It is not a full-vector Maxwell solver or a general photonics toolkit.
 
 Blog:   https://herr-professor.github.io/blog/neon-so-far/
 Paper:  Toward Trustworthy Surrogate Models for Electromagnetic Simulation: A Systematic Evaluation of Physics-Informed Training, Uncertainty, and Active Learning on a Controlled Benchmark — in preparation
