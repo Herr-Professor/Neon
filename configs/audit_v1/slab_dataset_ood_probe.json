@@ -1,0 +1,31 @@
+{
+  "dataset_name": "slab_surrogate_ood_probe",
+  "base_case_config": "examples/configs/case_b_dielectric_slab.json",
+  "output_directory": "output/audit_v1/slab_family_dataset_ood",
+  "seed": 17,
+  "num_designs": 6,
+  "wavelengths": {
+    "values": [
+      0.68,
+      0.96
+    ]
+  },
+  "parameters": {
+    "thickness": {
+      "min": 0.48,
+      "max": 0.58
+    },
+    "epsilon_real": {
+      "min": 4.1,
+      "max": 4.8
+    },
+    "epsilon_imag": 0.0
+  },
+  "split": {
+    "train": 0.0,
+    "val": 0.0,
+    "test": 1.0
+  },
+  "overwrite_output": true,
+  "write_vtk": false
+}

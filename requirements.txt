@@ -1,4 +1,9 @@
-numpy
-matplotlib
-torch
-
+# Versions used for the paper runs (Python 3.13). Keep pinned for reproducibility.
+numpy==2.4.3
+matplotlib==3.10.8
+torch==2.10.0
+h5py==3.16.0
+scipy==1.17.1
+scikit-learn==1.9.1
+# External cross-check only (tests/python/ceviche_comparison.py)
+ceviche==0.1.3

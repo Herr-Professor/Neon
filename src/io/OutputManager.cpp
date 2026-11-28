@@ -45,12 +45,16 @@ void writeLineSamplesCsv(const std::filesystem::path& path, const std::vector<Li
         throw std::runtime_error("Failed to open file for writing: " + path.string());
     }
 
-    out << "position,real,imag,intensity,phase,forward_flux,backward_flux\n";
+    out << "position,real,imag,intensity,phase,forward_flux,backward_flux,"
+           "forward_amplitude_real,forward_amplitude_imag,backward_amplitude_real,"
+           "backward_amplitude_imag\n";
     out << std::setprecision(16);
     for (const auto& sample : samples) {
         out << sample.position << ',' << sample.real_part << ',' << sample.imag_part << ','
             << sample.intensity << ',' << sample.phase << ',' << sample.forward_flux << ','
-            << sample.backward_flux << '\n';
+            << sample.backward_flux << ',' << std::real(sample.forward_amplitude) << ','
+            << std::imag(sample.forward_amplitude) << ',' << std::real(sample.backward_amplitude)
+            << ',' << std::imag(sample.backward_amplitude) << '\n';
     }
 }
 
@@ -77,6 +81,28 @@ void writeSummaryCsv(const std::filesystem::path& path, const SummaryMetrics& me
     out << "benchmark_normalized_reflection," << metrics.benchmark_normalized_reflection << '\n';
     out << "left_reflection_ratio," << metrics.left_reflection_ratio << '\n';
     out << "right_backscatter_ratio," << metrics.right_backscatter_ratio << '\n';
+    out << "forward_amplitude_left_real," << std::real(metrics.forward_amplitude_left) << '\n';
+    out << "forward_amplitude_left_imag," << std::imag(metrics.forward_amplitude_left) << '\n';
+    out << "backward_amplitude_left_real," << std::real(metrics.backward_amplitude_left) << '\n';
+    out << "backward_amplitude_left_imag," << std::imag(metrics.backward_amplitude_left) << '\n';
+    out << "forward_amplitude_right_real," << std::real(metrics.forward_amplitude_right) << '\n';
+    out << "forward_amplitude_right_imag," << std::imag(metrics.forward_amplitude_right) << '\n';
+    out << "backward_amplitude_right_real," << std::real(metrics.backward_amplitude_right) << '\n';
+    out << "backward_amplitude_right_imag," << std::imag(metrics.backward_amplitude_right) << '\n';
+    if (metrics.has_reference_observables) {
+        out << "reference_transmission_coefficient_real,"
+            << std::real(metrics.reference_transmission_coefficient) << '\n';
+        out << "reference_transmission_coefficient_imag,"
+            << std::imag(metrics.reference_transmission_coefficient) << '\n';
+        out << "reference_reflection_coefficient_real,"
+            << std::real(metrics.reference_reflection_coefficient) << '\n';
+        out << "reference_reflection_coefficient_imag,"
+            << std::imag(metrics.reference_reflection_coefficient) << '\n';
+        out << "transmission," << metrics.transmission << '\n';
+        out << "reflection," << metrics.reflection << '\n';
+        out << "energy_closure_error," << metrics.energy_closure_error << '\n';
+        out << "absorption," << metrics.absorption << '\n';
+    }
 }
 
 Eigen::MatrixXd vectorToMatrix(const Grid2D& grid, const VectorXcd& values, const bool real_part) {
@@ -235,7 +261,14 @@ void OutputManager::writeSweepSummary(
     out << "wavelength,max_intensity,mean_intensity,transmission_proxy,reflection_proxy,"
            "benchmark_proxy_total,benchmark_normalized_transmission,benchmark_normalized_reflection,"
            "net_flux_left,net_flux_right,total_forward_flux_right,total_backward_flux_left,"
-           "left_reflection_ratio,right_backscatter_ratio\n";
+           "left_reflection_ratio,right_backscatter_ratio,"
+           "forward_amplitude_left_real,forward_amplitude_left_imag,"
+           "backward_amplitude_left_real,backward_amplitude_left_imag,"
+           "forward_amplitude_right_real,forward_amplitude_right_imag,"
+           "backward_amplitude_right_real,backward_amplitude_right_imag,"
+           "reference_transmission_coefficient_real,reference_transmission_coefficient_imag,"
+           "reference_reflection_coefficient_real,reference_reflection_coefficient_imag,"
+           "transmission,reflection,energy_closure_error,absorption\n";
     for (const auto& row : rows) {
         out << row.wavelength << ',' << row.metrics.max_intensity << ',' << row.metrics.mean_intensity
             << ',' << row.metrics.transmission_proxy << ',' << row.metrics.reflection_proxy << ','
@@ -245,7 +278,21 @@ void OutputManager::writeSweepSummary(
             << row.metrics.net_flux_left << ',' << row.metrics.net_flux_right << ','
             << row.metrics.total_forward_flux_right << ',' << row.metrics.total_backward_flux_left
             << ',' << row.metrics.left_reflection_ratio << ','
-            << row.metrics.right_backscatter_ratio << '\n';
+            << row.metrics.right_backscatter_ratio << ','
+            << std::real(row.metrics.forward_amplitude_left) << ','
+            << std::imag(row.metrics.forward_amplitude_left) << ','
+            << std::real(row.metrics.backward_amplitude_left) << ','
+            << std::imag(row.metrics.backward_amplitude_left) << ','
+            << std::real(row.metrics.forward_amplitude_right) << ','
+            << std::imag(row.metrics.forward_amplitude_right) << ','
+            << std::real(row.metrics.backward_amplitude_right) << ','
+            << std::imag(row.metrics.backward_amplitude_right) << ','
+            << std::real(row.metrics.reference_transmission_coefficient) << ','
+            << std::imag(row.metrics.reference_transmission_coefficient) << ','
+            << std::real(row.metrics.reference_reflection_coefficient) << ','
+            << std::imag(row.metrics.reference_reflection_coefficient) << ','
+            << row.metrics.transmission << ',' << row.metrics.reflection << ','
+            << row.metrics.energy_closure_error << ',' << row.metrics.absorption << '\n';
     }
 }
 

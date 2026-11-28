@@ -1,0 +1,26 @@
+{
+  "description": "Week-1 dev study: classical baselines + Model A MLP + 5-member deep ensembles, 5 seeds, ID test + every featurizable OOD category. Validation split used only for selection/early stopping.",
+  "output_directory": "output/studies/neonbench_dev_multiseed",
+  "overwrite_output": false,
+  "min_train_samples": 4,
+  "datasets": [
+    {"path": "output/neonbench/F1/F1_dev.h5"},
+    {"path": "output/neonbench/F2/F2_dev.h5"},
+    {"path": "output/neonbench/F3/F3_dev.h5"},
+    {"path": "output/neonbench/F4/F4_dev.h5"},
+    {"path": "output/neonbench/F5/F5_dev.h5"},
+    {"path": "output/neonbench/F6/F6_dev.h5"}
+  ],
+  "models": ["ridge", "random_forest", "gaussian_process", "mlp"],
+  "seeds": [0, 1, 2, 3, 4],
+  "ensemble": {"members": 5},
+  "model_config": {
+    "ridge": {"alphas": [0.0001, 0.001, 0.01, 0.1, 1.0, 10.0], "degrees": [1, 2, 3]},
+    "random_forest": {"n_estimators": 300, "min_samples_leaf": [1, 2, 4]},
+    "gaussian_process": {"n_restarts": 3},
+    "mlp": {
+      "model": {"hidden_sizes": [64, 64], "activation": "tanh"},
+      "training": {"epochs": 2000, "early_stopping_patience": 100, "batch_size": 32, "learning_rate": 0.001}
+    }
+  }
+}

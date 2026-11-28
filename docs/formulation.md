@@ -59,16 +59,18 @@ In the current implementation:
 
 - the PML is formulated for the scalar Helmholtz model, not for full-vector Maxwell equations
 - \(s_x\) and \(s_y\) depend on distance to the nearest boundary in each coordinate direction
-- the outermost grid boundary still uses a homogeneous Dirichlet condition
+- with `periodic_y: true` the y-direction is a ring of rows 0..ny-2 (row ny-1 is the duplicate of row 0 via an explicit `u(ny-1) = u(0)` constraint row, and the seam couples row 0 with row ny-2); only the x-walls are Dirichlet, and the y-PML profiles are kept identity so the seam stays uniform. The ring makes the y-period exactly `ly`, so a full-height uniform line source injects an exactly uniform incident wave.
+- without `periodic_y`, the outermost grid boundary uses a homogeneous Dirichlet condition
 
 This is therefore a more principled scalar absorber than the legacy sponge, but it is still limited to the present scalar model and should not be described as a general-purpose Maxwell PML.
 
 ## Source models
 
-Two source models are implemented:
+Three source models are implemented:
 
 - `plane_wave_line`: an impressed source sheet with optional phase tilt
 - `point`: a single-cell or Gaussian-smoothed point source
+- `manufactured`: analytic forcing \(f = (k_0^2 \varepsilon_r - a^2 - b^2) E_\mathrm{mms}\) for the exact Helmholtz residual of the \(\sin(\pi m_x x'/L_x)\sin(\pi m_y y'/L_y)\) field, used by the operator-verification test
 
 The line source remains the main v1 excitation for transmission/reflection-oriented studies.
 
@@ -90,6 +92,28 @@ E = E^+ + E^-,
 
 This gives monitor-based forward and backward amplitudes in regions where the local 1D approximation is reasonable. These remain proxies, not rigorous full-vector power fluxes.
 
+## Polarization status: TM_z only
+
+The scalar unknown is the out-of-plane electric component \(E_z\) and the solver is therefore a **TM_z** (E-polarization) formulation: \(\mathbf{E} = E_z \hat{z}\), \(\mathbf{H} = (H_x, H_y)\) in-plane. This is the polarization the validation covers (the Mie reference is explicitly the TM_z response, and the TMM comparisons use the TM transmittance/reflectance of the dielectric slab).
+
+The complementary **TE_z** (H-polarization, \(H_z\) out of plane) formulation is *not* implemented. For piecewise-constant dielectric media the TE_z scalar equation is
+
+\[
+\nabla \cdot \left( \frac{1}{\varepsilon_r} \nabla H_z \right) + k_0^2 H_z = s',
+\]
+
+whose weak form couples the tangential material interfaces through the \(1/\varepsilon_r\) coefficient; the current `nabla^2 + k0^2 eps` operator does not reduce to it except in the uniform-medium limit. Any TE_z results (or claims that apply to both polarizations) require that operator, its discretization, and fresh validation (TMM/Mie TE coefficients plus manufactured solutions). Until then, Phase 1 results are TM_z-only.
+
+## Observables scope (Phase 1)
+
+The validated observables are the complex forward/backward monitor amplitudes and the normalized transmittance/reflectance derived from them, for:
+
+- **normal incidence only** (the line source phase tilt is implemented but oblique incidence has no validated reference),
+- **full-height structures in the periodic-y geometry** (the y-periodic ring makes the incident wave exactly uniform and the y-direction translationally invariant, so the 1D decomposition and TMM comparison are exact by construction),
+- homogeneous background, isotropic scalar permittivity, \(e^{-i\omega t}\) convention, monochromatic TM_z fields.
+
+Not in scope for Phase 1: oblique-angle T/R, flux-based power normalization for arbitrary (finite-height) structures, TE_z, and full-vector Maxwell. The energy closure error (reported as `energy_closure_error`) is an auxiliary consistency check, not a rigorous power balance.
+
 ## Scientific scope
 
 The model is intentionally limited and explicit about its assumptions. It is best viewed as:
@@ -97,3 +121,5 @@ The model is intentionally limited and explicit about its assumptions. It is bes
 - a controlled first implementation
 - a verification target for the software architecture
 - a base for later source, material, and vector-Maxwell upgrades
+
+In particular it is a scalar TM_z (E-polarization) solver: it does not solve TE_z, full-vector Maxwell, or oblique-incidence problems, and Phase 1 validation claims are scoped accordingly (see "Polarization status" and "Observables scope" above).

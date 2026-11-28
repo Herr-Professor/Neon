@@ -1,0 +1,38 @@
+{
+  "dataset_directory": "output/audit_v1/slab_hybrid_dataset_benchmark",
+  "experiment_directory": "output/ai/slab_hybrid_benchmark_active",
+  "seed": 7,
+  "overwrite_output": true,
+  "training_tag": "active_learning_budget",
+  "model": {
+    "latent_dim": 48,
+    "encoder_hidden_sizes": [
+      64,
+      64
+    ],
+    "scalar_hidden_sizes": [
+      64,
+      32
+    ],
+    "field_hidden_sizes": [
+      96,
+      96
+    ],
+    "activation": "relu",
+    "dropout": 0.0,
+    "use_wave_features": true
+  },
+  "training": {
+    "epochs": 70,
+    "batch_size": 16,
+    "learning_rate": 0.001,
+    "weight_decay": 1e-06,
+    "device": "cpu",
+    "early_stopping_patience": 12
+  },
+  "losses": {
+    "scalar_weight": 1.0,
+    "field_weight": 1.0,
+    "physics_weight": 0.05
+  }
+}

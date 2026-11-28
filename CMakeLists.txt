@@ -32,6 +32,7 @@ add_library(
     src/post/PostProcessor.cpp
     src/solver/HelmholtzAssembler.cpp
     src/solver/LinearSolver.cpp
+    src/validation/Mie.cpp
     src/validation/Validation.cpp
 )
 
@@ -54,7 +55,9 @@ if(NEON_BUILD_TESTS AND BUILD_TESTING)
         tests/test_boundary.cpp
         tests/test_config.cpp
         tests/test_geometry.cpp
+        tests/test_observables.cpp
         tests/test_solver.cpp
+        tests/test_validation.cpp
     )
     target_link_libraries(neon_tests PRIVATE neon_core Catch2::Catch2WithMain)
     target_compile_definitions(
@@ -118,6 +121,38 @@ if(NEON_BUILD_TESTS AND BUILD_TESTING)
                 neon_validation_workflows_smoke
                 PROPERTIES
                     ENVIRONMENT "PYTHONPATH=${PROJECT_SOURCE_DIR}"
+            )
+            add_test(
+                NAME neon_mie_reference
+                COMMAND
+                    "${NEON_PYTHON_TEST_EXECUTABLE}"
+                    "${PROJECT_SOURCE_DIR}/tests/python/mie_reference.py"
+            )
+            add_test(
+                NAME neon_study_pipeline
+                COMMAND
+                    "${NEON_PYTHON_TEST_EXECUTABLE}"
+                    "${PROJECT_SOURCE_DIR}/tests/python/test_study_pipeline.py"
+                    "${PROJECT_SOURCE_DIR}"
+            )
+            set_tests_properties(
+                neon_study_pipeline
+                PROPERTIES
+                    ENVIRONMENT "PYTHONPATH=${PROJECT_SOURCE_DIR};MPLCONFIGDIR=${PROJECT_BINARY_DIR}/mplconfig"
+            )
+            add_test(
+                NAME neon_neonbench_artifacts
+                COMMAND
+                    "${NEON_PYTHON_TEST_EXECUTABLE}"
+                    "${PROJECT_SOURCE_DIR}/tests/python/test_neonbench.py"
+                    "${PROJECT_SOURCE_DIR}"
+                    "${PROJECT_BINARY_DIR}"
+            )
+            set_tests_properties(
+                neon_neonbench_artifacts
+                PROPERTIES
+                    ENVIRONMENT "PYTHONPATH=${PROJECT_SOURCE_DIR}"
+                    LABELS "qualification"
             )
         else()
             message(STATUS "Skipping Neon AI smoke tests because ${NEON_PYTHON_TEST_EXECUTABLE} is not available.")

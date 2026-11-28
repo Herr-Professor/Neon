@@ -46,10 +46,11 @@ These additions improve the current scalar code path and the surrounding researc
 
 ## Validation upgrades
 
-- automated grid-refinement studies
-- broader slab and interface benchmark coverage
-- manufactured-solution testing for operator verification
-- comparison against external reference data for resonant structures
+- ~~automated grid-refinement studies~~ (done: slab TMM convergence in `tests/test_validation.cpp`)
+- ~~broader slab and interface benchmark coverage~~ (done: multilayer/Fabry-Perot TMM + Mie cylinder)
+- ~~manufactured-solution testing for operator verification~~ (done: `tests/test_observables.cpp`; also exposed and fixed the periodic-y seam)
+- TE/TM formulation notes and observables-scope definition (Phase 1 closeout)
+- comparison against external reference data for resonant structures (ceviche comparison is a cautionary check; needs a proper 2D resonant case)
 - more systematic surrogate hold-out and out-of-domain studies tied to solver-generated references
 
 ## Software upgrades

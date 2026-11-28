@@ -1,0 +1,81 @@
+{
+  "overwrite_output": false,
+  "min_train_samples": 4,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "models": [
+    "ridge",
+    "random_forest",
+    "gaussian_process",
+    "mlp"
+  ],
+  "ensemble": {
+    "members": 5
+  },
+  "save_predictions": true,
+  "model_config": {
+    "ridge": {
+      "alphas": [
+        0.0001,
+        0.001,
+        0.01,
+        0.1,
+        1.0,
+        10.0
+      ],
+      "degrees": [
+        1,
+        2,
+        3
+      ]
+    },
+    "random_forest": {
+      "n_estimators": 300,
+      "min_samples_leaf": [
+        1,
+        2,
+        4
+      ]
+    },
+    "gaussian_process": {
+      "n_restarts": 1
+    },
+    "mlp": {
+      "model": {
+        "hidden_sizes": [
+          64,
+          64
+        ],
+        "activation": "tanh"
+      },
+      "training": {
+        "epochs": 1000,
+        "early_stopping_patience": 100,
+        "batch_size": 64,
+        "learning_rate": 0.001
+      }
+    }
+  },
+  "description": "NeonBench v1 paper study, dev-profile families (F1 calibration, F4 cavity, F6 lossy): 5 seeds, two budgets.",
+  "output_directory": "output/studies/neonbench_v1/dev_F1_F4_F6",
+  "datasets": [
+    {
+      "path": "output/neonbench/F1/F1_dev.h5"
+    },
+    {
+      "path": "output/neonbench/F4/F4_dev.h5"
+    },
+    {
+      "path": "output/neonbench/F6/F6_dev.h5"
+    }
+  ],
+  "train_design_budgets": [
+    5,
+    "all"
+  ]
+}

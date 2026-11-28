@@ -1,0 +1,7 @@
+{
+  "normalized_field_mae": 1.1199446428598054,
+  "field_magnitude_correlation": 0.8736777578472412,
+  "neon_rms": 0.0009970430940366855,
+  "ceviche_rms": 6.247078503927357,
+  "notes": "Compared Neon Ez scalar output against ceviche fdfd_ez Ez on the same stored [y, x] field layout. This removes the earlier Hz/Ez methodology mismatch. If the grids do not match exactly, the script center-crops to the shared interior."
+}

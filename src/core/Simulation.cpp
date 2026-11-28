@@ -71,9 +71,65 @@ SummaryMetrics runSingleCase(
     logger.log("Solver estimated error: " + std::to_string(solver_result.report.estimated_error));
     logger.log("Linear system solved.");
 
-    PostProcessor post(grid, physics, config.monitors);
+    PostProcessor post(grid, physics, config.monitors, config.source.incident_angle_deg);
     PostProcessResult result = post.analyze(field);
     logger.log("Post-processing complete.");
+
+    // Reference-normalized observables: re-solve on the identical configuration with
+    // structures removed and combine the complex wave amplitudes.
+    SummaryMetrics reference_metrics;
+    if (config.observables.reference.enabled) {
+        SimulationConfig reference_config = config;
+        reference_config.structures.clear();
+        reference_config.simulation.output_directory = output_directory / "reference";
+        Logger reference_logger(config.simulation.verbose);
+        reference_logger.log("Reference solve (structures removed)");
+
+        MaterialMap reference_materials =
+            StructureBuilder::build(grid, physics.background_permittivity, {});
+        const AbsorbingLayer reference_absorber(physics.absorbing_layer);
+        reference_absorber.apply(grid, reference_materials);
+        const AbsorberProfile reference_profile = reference_absorber.buildProfile(grid);
+        const auto reference_source = makeSourceModel(config.source);
+        LinearSystem reference_system = assembler.assemble(
+            grid,
+            reference_materials,
+            reference_profile,
+            *reference_source,
+            physics
+        );
+        SolverResult reference_solve = solver.solve(reference_system);
+        PostProcessResult reference_result = post.analyze(reference_solve.solution);
+        reference_metrics = reference_result.metrics;
+
+        if (config.observables.reference.write_reference_field) {
+            OutputManager::writeSingleRun(
+                output_directory / "reference",
+                reference_config,
+                wavelength,
+                grid,
+                reference_materials,
+                reference_result,
+                reference_solve.report,
+                reference_logger.joined()
+            );
+        }
+
+        post.combineWithReference(result, reference_result);
+        logger.log(
+            "Reference-normalized t: " + std::to_string(result.metrics.reference_transmission_coefficient.real()) +
+            " + i*" + std::to_string(result.metrics.reference_transmission_coefficient.imag())
+        );
+        logger.log(
+            "Reference-normalized r: " + std::to_string(result.metrics.reference_reflection_coefficient.real()) +
+            " + i*" + std::to_string(result.metrics.reference_reflection_coefficient.imag())
+        );
+        logger.log("Transmission T = |t|^2: " + std::to_string(result.metrics.transmission));
+        logger.log("Reflection R = |r|^2: " + std::to_string(result.metrics.reflection));
+        logger.log(
+            "Energy closure error 1 - T - R: " + std::to_string(result.metrics.energy_closure_error)
+        );
+    }
 
     logger.log("Peak intensity: " + std::to_string(result.metrics.max_intensity));
     logger.log("Transmission proxy: " + std::to_string(result.metrics.transmission_proxy));

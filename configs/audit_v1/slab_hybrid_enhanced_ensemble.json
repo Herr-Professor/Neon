@@ -1,0 +1,10 @@
+{
+  "model_family": "hybrid",
+  "model_label": "Model C",
+  "base_config_path": "configs/audit_v1/slab_hybrid_train_enhanced_benchmark.json",
+  "output_directory": "output/audit_v1/slab_hybrid_enhanced_ensemble",
+  "ensemble_size": 5,
+  "seed_start": 7,
+  "seed_stride": 2,
+  "overwrite_output": true
+}

@@ -1,0 +1,69 @@
+{
+  "simulation": {
+    "name": "neonbench_f4_resonant_cavity_base",
+    "output_directory": "output/neonbench/f4",
+    "verbose": false,
+    "write_vtk": false
+  },
+  "grid": {
+    "nx": 481,
+    "ny": 41,
+    "dx": 0.025,
+    "dy": 0.025,
+    "periodic_y": true
+  },
+  "physics": {
+    "wavelength": 4.0,
+    "background_permittivity": 1.0,
+    "absorbing_layer": {
+      "enabled": true,
+      "mode": "pml",
+      "pml": {
+        "cells": 80,
+        "max_stretch": 4.0,
+        "polynomial_order": 2
+      }
+    }
+  },
+  "structures": [
+    {
+      "type": "rectangle",
+      "name": "cavity",
+      "center": [6.0, 0.5],
+      "size": [1.0, 1.0],
+      "permittivity": 4.0
+    }
+  ],
+  "source": {
+    "type": "plane_wave_line",
+    "amplitude": 4.0,
+    "x_index": 40,
+    "y_min_index": 0,
+    "y_max_index": 39,
+    "incident_angle_deg": 0.0,
+    "phase_origin_x": 0.0,
+    "phase_origin_y": 0.5
+  },
+  "monitors": {
+    "enabled": true,
+    "left_x_index": 80,
+    "right_x_index": 400,
+    "y_min_index": 0,
+    "y_max_index": 39
+  },
+  "solver": {
+    "type": "sparse_lu"
+  },
+  "sweep": {
+    "enabled": false,
+    "wavelengths": []
+  },
+  "observables": {
+    "report_legacy_proxies": true,
+    "reference": {
+      "enabled": true,
+      "homogeneous_reference": true,
+      "write_reference_field": false
+    }
+  }
+}

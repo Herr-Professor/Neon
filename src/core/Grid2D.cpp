@@ -39,7 +39,28 @@ bool Grid2D::isValid(const int i, const int j) const noexcept {
 }
 
 bool Grid2D::isBoundary(const int i, const int j) const noexcept {
+    if (spec_.periodic_y) {
+        return i == 0 || i == spec_.nx - 1;
+    }
     return i == 0 || j == 0 || i == spec_.nx - 1 || j == spec_.ny - 1;
+}
+
+bool Grid2D::periodicY() const noexcept { return spec_.periodic_y; }
+
+// The y-index of the neighbor of row j in direction +1 or -1, given the
+// neighbor offset. The periodic y-ring consists of rows 0..ny-2 (row ny-1 is
+// the duplicate of row 0, handled by the assembler), so the seam couples row
+// 0 with row ny-2.
+int Grid2D::neighborY(const int j, const int offset) const noexcept {
+    if (spec_.periodic_y) {
+        if (j == 0 && offset == -1) {
+            return spec_.ny - 2;
+        }
+        if (j == spec_.ny - 2 && offset == 1) {
+            return 0;
+        }
+    }
+    return j + offset;
 }
 
 }  // namespace neon

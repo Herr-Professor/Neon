@@ -1,0 +1,61 @@
+{
+  "simulation": {
+    "name": "neonbench_f1_homogeneous_base",
+    "output_directory": "output/neonbench/f1",
+    "verbose": false,
+    "write_vtk": false
+  },
+  "grid": {
+    "nx": 2001,
+    "ny": 81,
+    "dx": 0.01,
+    "dy": 0.01,
+    "periodic_y": true
+  },
+  "physics": {
+    "wavelength": 0.82,
+    "background_permittivity": 1.0,
+    "absorbing_layer": {
+      "enabled": true,
+      "mode": "pml",
+      "pml": {
+        "cells": 16,
+        "max_stretch": 3.0,
+        "polynomial_order": 2
+      }
+    }
+  },
+  "structures": [],
+  "source": {
+    "type": "plane_wave_line",
+    "amplitude": 4.0,
+    "x_index": 100,
+    "y_min_index": 0,
+    "y_max_index": 79,
+    "incident_angle_deg": 0.0,
+    "phase_origin_x": 0.0,
+    "phase_origin_y": 0.5
+  },
+  "monitors": {
+    "enabled": true,
+    "left_x_index": 300,
+    "right_x_index": 1700,
+    "y_min_index": 0,
+    "y_max_index": 79
+  },
+  "solver": {
+    "type": "sparse_lu"
+  },
+  "sweep": {
+    "enabled": false,
+    "wavelengths": []
+  },
+  "observables": {
+    "report_legacy_proxies": true,
+    "reference": {
+      "enabled": false,
+      "homogeneous_reference": true,
+      "write_reference_field": false
+    }
+  }
+}
