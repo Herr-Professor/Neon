@@ -83,6 +83,8 @@ def check_sample(
         for section, keys in (
             ("grid", ("nx", "ny", "dx", "dy", "periodic_y")),
             ("physics", ("wavelength",)),
+            # A binary without averaging support would silently ignore this key.
+            ("geometry", ("averaging",)),
             ("source", ("x_index", "y_min_index", "y_max_index", "type")),
         ):
             for key in keys:

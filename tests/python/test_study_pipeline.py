@@ -44,6 +44,14 @@ def check_requests() -> None:
         for request in requests:
             _assert_probes_clear(family, request)
             _assert_physical(family, request)
+            _assert_hybrid_window(family, request)
+            _assert_wavelength_isolated(family, request)
+            # Full periodic ring sourced and monitored at every resolution.
+            last = request["config"]["grid"]["ny"] - 2
+            for section in ("source", "monitors"):
+                block = request["config"][section]
+                assert (block["y_min_index"], block["y_max_index"]) == (0, last), (
+                    f"{family}/{request['ood_category']}: {section} rows do not cover the ring 0..{last}")
             if request["ood_category"] != "geometry_shift":
                 assert request["solve_family"] == family
                 continue
@@ -91,6 +99,85 @@ def _assert_physical(family: str, request: dict) -> None:
             assert value >= floor - 1e-12, (
                 f"{family}/{request['ood_category']}/{request['design_id']}: {name}={value} < floor {floor}"
             )
+
+
+def _assert_hybrid_window(family: str, request: dict) -> None:
+    """Model B/C windows must lie past the source and outside both PMLs on every
+    F2/F3 sample solved under that family, and land on its grid points."""
+    from ai.experiments.hybrid import WINDOWS, window_positions
+
+    if family not in WINDOWS or request["solve_family"] != family:
+        return
+    config = request["config"]
+    grid = config["grid"]
+    dx = grid["dx"]
+    cells = config["physics"]["absorbing_layer"]["pml"]["cells"]
+    lo, hi = WINDOWS[family]
+    where = f"{family}/{request['ood_category']}/{request['design_id']}"
+    assert config["source"]["x_index"] * dx < lo, f"{where}: source inside the hybrid window"
+    assert cells * dx < lo and hi < (grid["nx"] - 1 - cells) * dx, f"{where}: window overlaps the PML"
+    steps = window_positions(family) / dx
+    assert np.allclose(steps, np.round(steps), atol=1e-6), f"{where}: window not on the grid"
+
+
+def _assert_wavelength_isolated(family: str, request: dict) -> None:
+    """Only wavelength_shift may leave the ID wavelength grid (regression: every
+    OOD category was also a wavelength extrapolation)."""
+    from ai.benchmark.families import families, family_wavelengths
+
+    grid = family_wavelengths(families()[request["solve_family"]], request["params"])
+    inside = min(grid) - 1e-9 <= request["wavelength"] <= max(grid) + 1e-9
+    assert inside == (request["ood_category"] != "wavelength_shift"), (
+        f"{family}/{request['ood_category']}: wavelength {request['wavelength']} vs ID grid {grid}")
+    assert request["config"]["geometry"] == {"averaging": "arithmetic"}
+
+
+def check_geometry_consumers(workdir: Path) -> None:
+    """Solve real F2/F3/F6 samples off the grid: the hybrid epsilon profile must
+    equal the solver's map, the true field must satisfy the 1D residual, labels
+    must follow nominal theory, and F6 absorption must balance."""
+    import subprocess
+
+    import torch
+
+    from ai.benchmark.families import families
+    from ai.benchmark.generate import _sample_request
+    from ai.benchmark.targets import compute_targets
+    from ai.benchmark.theory import nominal_transmission
+    from ai.experiments.hybrid import BASE_DX, centerline_residual, epsilon_window, window_positions
+    from ai.utils import load_json, write_json
+
+    binary = Path(sys.argv[2]).resolve() / "neon_run"
+    cases = {
+        "F2": {"thickness": 0.2613, "epsilon_real": 2.7},
+        "F3": {"thickness_hl": 0.3377, "epsilon_hl": 4.1, "thickness_l": 0.2291, "epsilon_l": 1.0},
+        "F6": {"radius": 0.0333, "epsilon_real": 2.2, "epsilon_imag": 0.2},
+    }
+    for family, params in cases.items():
+        spec = families()[family]
+        run_dir = workdir / f"geom_{family}"
+        request = _sample_request(
+            family=family, spec=spec, base_config=load_json(spec.base_config_path), params=params, wavelength=0.9,
+            design_id="t", split="t", ood_category="id", ood_source_family="", run_dir=run_dir)
+        write_json(run_dir / "config.json", request["config"])
+        subprocess.run([str(binary), "--config", str(run_dir / "config.json")], check=True, capture_output=True)
+        targets = compute_targets(family, run_dir, 0.9, params, request["config"])
+        if family == "F6":
+            assert abs(targets["A_vol"] / targets["absorption_1tr"] - 1.0) < 0.02, targets
+            continue
+        theory = nominal_transmission(request["config"]["structures"], 0.9)
+        assert abs(targets["T"] - theory["T"]) < 0.02, (family, targets["T"], theory)
+        xs = window_positions(family)
+        index = np.round(xs / BASE_DX).astype(int)
+        load = lambda name: np.loadtxt(run_dir / f"{name}.csv", delimiter=",")[20, index]
+        eps = epsilon_window(family, params, xs)
+        assert np.allclose(eps[:, 0], load("epsilon_real"), atol=1e-9), f"{family}: hybrid eps != solver map"
+        field = np.stack([load("field_real"), load("field_imag")], axis=-1)
+        residual = centerline_residual(torch.as_tensor(field)[None], torch.as_tensor(eps)[None],
+                                       torch.tensor([0.9], dtype=torch.float64), BASE_DX)
+        scale = (2 * np.pi / 0.9) ** 2 * np.abs(field).max()
+        assert float(residual.abs().max()) / scale < 1e-6, f"{family}: true field violates the 1D residual"
+    print("geometry consumers OK (F2, F3, F6)")
 
 
 def check_f6_gate() -> None:
@@ -158,7 +245,10 @@ def check_loader_and_study(workdir: Path) -> None:
         "train_design_budgets": [6, 0.5, "all", 999],
         "ensemble": {"members": 3},
         "model_config": {
-            "mlp": {"training": {"epochs": 150, "early_stopping_patience": 30}},
+            "mlp": {
+                "training": {"epochs": 150, "early_stopping_patience": 30},
+                "candidates": [{"model": {"hidden_sizes": [16]}}, {"model": {"hidden_sizes": [32, 32]}}],
+            },
             "gaussian_process": {"n_restarts": 0},
             "random_forest": {"n_estimators": 50},
         },
@@ -179,6 +269,32 @@ def check_loader_and_study(workdir: Path) -> None:
         has_spread = row["model"] in {"random_forest", "gaussian_process", "mlp_ensemble3"}
         assert np.isfinite(float(row["coverage_90"])) == has_spread, row
         assert np.isfinite(float(row["coverage_90_cal"])) == has_spread, row
+    # Tuning: the MLP records its chosen candidate and the ensemble reuses it.
+    for row in rows:
+        if row["model"] in {"mlp", "mlp_ensemble3"}:
+            assert json.loads(row["selected"])["model"]["hidden_sizes"] in ([16], [32, 32]), row["selected"]
+    for key in {(r["budget"], r["seed"]) for r in rows}:
+        chosen = {r["selected"] for r in rows if (r["budget"], r["seed"]) == key and r["model"] in {"mlp", "mlp_ensemble3"}}
+        assert len(chosen) == 1, f"ensemble did not reuse the tuned MLP config at {key}: {chosen}"
+    # Calibration split is disjoint from the selection split, by design identity.
+    from ai.experiments.multiseed import split_validation
+
+    select, calibrate = split_validation(dataset.val, "val_half", seed=0)
+    sel_designs = {r["design_id"] for r in select.rows}
+    cal_designs = {r["design_id"] for r in calibrate.rows}
+    assert sel_designs and cal_designs and not (sel_designs & cal_designs)
+    assert sel_designs | cal_designs == {r["design_id"] for r in dataset.val.rows}
+    # Paired comparisons: a model compared with itself has zero difference; Holm >= raw p.
+    from ai.experiments.compare import bootstrap, compare, holm
+
+    pairwise = compare(out, budget="all", pairs=[("gaussian_process", "ridge"), ("mlp", "mlp_ensemble3")], n_boot=500)
+    assert {(r["model_a"], r["model_b"]) for r in pairwise} == {("gaussian_process", "ridge"), ("mlp", "mlp_ensemble3")}
+    for r in pairwise:
+        assert r["n_designs"] == (4 if r["split"] == "test" else 3) and r["n_seeds"] == 2, r
+        assert r["ci95_lo"] <= r["delta_mae"] <= r["ci95_hi"] and r["p_holm"] >= r["p_boot"], r
+        assert abs((r["mae_a"] - r["mae_b"]) - r["delta_mae"]) < 1e-12
+    assert bootstrap(np.zeros(5), n_boot=200)[:2] == (0.0, 0.0)
+    assert holm([0.01, 0.04, 0.03]) == [0.03, 0.06, 0.06]
     # Design-level resampling: at a sub-budget, seeds draw different designs, so even
     # the deterministic ridge differs across seeds; at "all" it cannot.
     ridge = {(r["budget"], r["seed"], r["split"]): float(r["mean_mae"]) for r in rows if r["model"] == "ridge"}
@@ -195,6 +311,13 @@ def check_loader_and_study(workdir: Path) -> None:
     headline(load([out]), report_dir)
     text = (report_dir / "headline.md").read_text()
     assert "| F2 | test | 12 |" in text and "cov90" in text, text[:400]
+    counted = run_study({
+        "output_directory": (workdir / "counted").as_posix(), "datasets": [{"path": path.as_posix()}],
+        "seeds": [0], "models": ["ridge"], "ensemble": {"members": 0},
+        "train_design_budgets": [8, "all"], "budget_counts_validation": True})
+    with (workdir / "counted" / "runs.csv").open() as handle:
+        sizes = {(r["budget"], r["total_designs"], r["train_designs"]) for r in csv.DictReader(handle)}
+    assert sizes == {("8", "8", "6"), ("all", "16", "12")} and counted["n_runs"] == 4, sizes
     # Refuses to clobber a non-empty output directory unless told to.
     try:
         run_study({"output_directory": out.as_posix(), "datasets": [{"path": path.as_posix()}]})
@@ -210,6 +333,8 @@ def main() -> None:
     check_f6_gate()
     with tempfile.TemporaryDirectory() as tmp:
         check_loader_and_study(Path(tmp))
+        if len(sys.argv) > 2:
+            check_geometry_consumers(Path(tmp))
     print("study pipeline tests passed")
 
 

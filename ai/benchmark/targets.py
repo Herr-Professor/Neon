@@ -135,7 +135,12 @@ def _discrete_cavity_resonance(run_dir: Path, params: dict[str, float]) -> float
     n_cells = covered[-1] - covered[0] + 1
     epsilon = float(epsilon_map[row, covered[0]])
     m = max(1.0, float(params.get("m", 1.0)))
-    dx = float(load_json(run_dir / "config.json")["grid"]["dx"])
+    config = load_json(run_dir / "config.json")
+    dx = float(config["grid"]["dx"])
+    if config.get("geometry", {}).get("averaging") == "arithmetic":
+        # Area averaging keeps the nominal length and permittivity.
+        n_cells = float(params["thickness"]) / dx
+        epsilon = float(params["epsilon_real"])
     return math.pi * math.sqrt(epsilon) * dx / math.sin(m * math.pi / (2.0 * n_cells))
 
 
@@ -217,7 +222,8 @@ def f6_volumetric_absorption(
     k0 = 2.0 * math.pi / wavelength
     loss_mask = epsilon_imag_grid[:unique_rows] > 1.0e-6
     intensity = field_real**2 + field_imag**2
-    numerator = (k0**2 * epsilon_imag * intensity[:unique_rows][loss_mask]).sum() * dx * dy
+    # Per-node eps'': boundary cells are only partly lossy under area averaging.
+    numerator = (k0**2 * (epsilon_imag_grid * intensity)[:unique_rows][loss_mask]).sum() * dx * dy
     ly = unique_rows * dy
     a_plus_ref = _reference_forward_amplitude_right(run_dir, wavelength, grid)
     denominator = k0 * ly * a_plus_ref**2

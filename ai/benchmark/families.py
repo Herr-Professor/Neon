@@ -17,8 +17,8 @@ import numpy as np
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASE_CONFIG_DIR = REPO_ROOT / "examples" / "configs" / "neonbench"
 
-SCHEMA_VERSION = "neonbench-0.1"
-GENERATOR_VERSION = "0.1.0"
+SCHEMA_VERSION = "neonbench-0.2"
+GENERATOR_VERSION = "0.2.0"
 
 # ID wavelength grids (in-domain) per family.
 WAVELENGTH_GRIDS = {
@@ -240,6 +240,29 @@ def family_wavelengths(spec: FamilySpec, params: dict[str, float]) -> list[float
     return list(spec.wavelengths)
 
 
+def refine_grid(config: dict[str, Any], scale: int) -> None:
+    """Refine a sample config in place by an integer factor, same physical layout.
+
+    Row ranges that cover the full periodic ring (0..ny-2) must still cover it:
+    ny-2 does NOT scale linearly. Multiplying it left ring rows unsourced on every
+    refined run (2026-11-30 fix), so the incident wave was not y-uniform."""
+    if scale == 1:
+        return
+    grid = config["grid"]
+    old_last = grid["ny"] - 2
+    for key, count in (("dx", "nx"), ("dy", "ny")):
+        grid[key] /= scale
+        grid[count] = (grid[count] - 1) * scale + 1
+    for section, columns in (("source", ("x_index",)), ("monitors", ("left_x_index", "right_x_index"))):
+        block = config[section]
+        for key in columns:
+            block[key] *= scale
+        full_ring = block["y_min_index"] == 0 and block["y_max_index"] == old_last
+        block["y_min_index"] *= scale
+        block["y_max_index"] = grid["ny"] - 2 if full_ring else block["y_max_index"] * scale
+    config["physics"]["absorbing_layer"]["pml"]["cells"] *= scale
+
+
 def build_sample_config(
     spec: FamilySpec,
     base_config: dict[str, Any],
@@ -258,6 +281,7 @@ def build_sample_config(
     config["simulation"]["output_directory"] = output_directory
     config["simulation"]["verbose"] = False
     config["simulation"]["write_vtk"] = False
+    config["geometry"] = {"averaging": "arithmetic"}
     config["physics"]["wavelength"] = wavelength
     if spec.reference_observables:
         config["observables"]["reference"] = {

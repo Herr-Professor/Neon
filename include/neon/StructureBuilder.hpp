@@ -12,7 +12,8 @@ class StructureBuilder {
     [[nodiscard]] static MaterialMap build(
         const Grid2D& grid,
         Complex background_permittivity,
-        const std::vector<StructureSpec>& structures
+        const std::vector<StructureSpec>& structures,
+        GeometryAveraging averaging = GeometryAveraging::Staircase
     );
 };
 

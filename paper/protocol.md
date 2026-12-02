@@ -106,3 +106,18 @@ Reason — the F3, F5, F6 primary-error definitions are structurally first-order
 - The 2nd-order machinery itself is verified where the geometry allows: F1 phase (2.25), F2 slab transmittance (2.23), F4 cavity resonance (2.00), and the manufactured solution (second-order, 7.9e-7 / 4.8e-7 rel. L2).
 
 Recorded before any qualification artifact depends on it; the qualification harness reports the applied gate per row (`richardson_ratio`, `gate` fields in `output/neonbench/qualification/`).
+
+### 2026-11-30 — Solver amendment: opt-in subpixel permittivity averaging (approved by the author)
+
+Phase 1 is reopened for one change. `geometry.averaging: "arithmetic"` replaces node-sampled permittivity by its area average over the cell centred on each node (later structures overwrite earlier ones). The default `"staircase"` is unchanged and must stay bit-identical. For E_z polarization the field is tangential to every interface, so the arithmetic mean is the appropriate average.
+
+Reason: v0.1 labels did not resolve the sampled geometry (known issue 17). This is made after seeing v1/v1.1 study results; those results are withdrawn as evidence, and the dataset schema becomes neonbench-0.2.
+
+Acceptance gates, recorded before any averaged-geometry label was measured:
+
+1. F2 and F3: labels against a continuous transfer matrix of the nominal structures (gaps and overlaps included): mean |dT| and |dR| <= 5% of that label's ID standard deviation. The original §1.3/§1.4 limits (0.02 / 0.03) also apply, now against the nominal design.
+2. F5 and F6: T and R (and absorption for F6) against the same design at dx/4: mean error <= 5% of that label's ID standard deviation; exterior field against Mie <= 5% as in §1.6.
+3. Distinct sampled sizes must give distinct labels: no two ID designs of a family may have identical permittivity maps.
+4. A family that fails is refined in dx (and re-gated), or excluded from claims. Gates are not relaxed.
+
+Evaluation changes made at the same time: non-wavelength OOD categories use in-range wavelengths only; data budgets count validation designs.

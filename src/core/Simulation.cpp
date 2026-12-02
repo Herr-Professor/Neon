@@ -45,7 +45,8 @@ SummaryMetrics runSingleCase(
     physics.wavelength = wavelength;
 
     MaterialMap materials =
-        StructureBuilder::build(grid, physics.background_permittivity, config.structures);
+        StructureBuilder::build(
+            grid, physics.background_permittivity, config.structures, config.geometry_averaging);
     logger.log("Assigned " + std::to_string(config.structures.size()) + " structure region(s).");
 
     const AbsorbingLayer absorber(physics.absorbing_layer);

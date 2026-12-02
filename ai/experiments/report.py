@@ -29,6 +29,8 @@ MODEL_STYLE = {
     "gaussian_process": ("Gaussian process", "#1baf7a", "^"),
     "mlp": ("MLP (Model A)", "#eda100", "D"),
     "mlp_ensemble5": ("MLP ensemble ×5", "#e87ba4", "v"),
+    "hybrid_b": ("Hybrid B (field)", "#008300", "P"),
+    "hybrid_c": ("Hybrid C (physics)", "#6250d6", "X"),
 }
 INK, MUTED, GRID = "#1f1f1e", "#6b6a66", "#e4e3df"
 
@@ -51,7 +53,7 @@ def f(row: dict[str, str], key: str) -> float:
 
 
 def largest_budget(rows: list[dict[str, str]], family: str) -> str:
-    candidates = {r["budget"]: f(r, "train_designs_mean") for r in rows if r["family"] == family}
+    candidates = {r["budget"]: f(r, "total_designs_mean") for r in rows if r["family"] == family}
     return max(candidates, key=candidates.get)
 
 
@@ -59,7 +61,7 @@ def headline(rows: list[dict[str, str]], out: Path) -> None:
     families = sorted({r["family"] for r in rows})
     models = [m for m in MODEL_STYLE if any(r["model"] == m for r in rows)]
     table: list[dict[str, str]] = []
-    lines = ["| Family | Split | Train designs | " + " | ".join(MODEL_STYLE[m][0] for m in models) + " |",
+    lines = ["| Family | Split | Labelled designs | " + " | ".join(MODEL_STYLE[m][0] for m in models) + " |",
              "|" + "---|" * (3 + len(models))]
     for family in families:
         budget = largest_budget(rows, family)
@@ -73,7 +75,7 @@ def headline(rows: list[dict[str, str]], out: Path) -> None:
                     cells.append("—")
                     continue
                 r = match[0]
-                designs = f"{f(r, 'train_designs_mean'):.0f}"
+                designs = f"{f(r, 'total_designs_mean'):.0f}"
                 mae, hi = f(r, "mean_mae_mean"), f(r, "mean_mae_ci95_hi")
                 text = f"{mae:.4f} ± {hi - mae:.4f}" if np.isfinite(hi) else f"{mae:.4f}"
                 cov, cal = f(r, "coverage_90_mean"), f(r, "coverage_90_cal_mean")
@@ -114,7 +116,7 @@ def _series(rows, family, model, split_filter, metric):
         if r["family"] == family and r["model"] == model and split_filter(r["split"]):
             value = f(r, f"{metric}_mean")
             if np.isfinite(value):
-                by_budget[f(r, "train_designs_mean")].append(value)
+                by_budget[f(r, "total_designs_mean")].append(value)
     xs = sorted(by_budget)
     return np.asarray(xs), np.asarray([np.mean(by_budget[x]) for x in xs])
 
@@ -133,7 +135,7 @@ def data_efficiency(rows, out: Path) -> None:
     import matplotlib.pyplot as plt
 
     for family in sorted({r["family"] for r in rows}):
-        budgets = {f(r, "train_designs_mean") for r in rows if r["family"] == family}
+        budgets = {f(r, "total_designs_mean") for r in rows if r["family"] == family}
         if len(budgets) < 3:
             continue
         fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=False)
@@ -151,7 +153,7 @@ def data_efficiency(rows, out: Path) -> None:
             ax.set_yscale("log")
             _style_axes(ax)
             ax.set_title(title, fontsize=10, color=INK, loc="left")
-            ax.set_xlabel("Training designs", fontsize=9, color=INK)
+            ax.set_xlabel("Labelled designs (train + validation)", fontsize=9, color=INK)
         axes[0].set_ylabel("Mean MAE (log)", fontsize=9, color=INK)
         handles, labels = axes[0].get_legend_handles_labels()
         fig.legend(handles, labels, loc="upper center", ncol=len(labels), frameon=False, fontsize=8.5,
@@ -170,7 +172,7 @@ def calibration(rows, out: Path) -> None:
 
     spread_models = ["random_forest", "gaussian_process", "mlp_ensemble5"]
     for family in sorted({r["family"] for r in rows}):
-        budgets = {f(r, "train_designs_mean") for r in rows if r["family"] == family}
+        budgets = {f(r, "total_designs_mean") for r in rows if r["family"] == family}
         if len(budgets) < 3:
             continue
         fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
@@ -193,7 +195,7 @@ def calibration(rows, out: Path) -> None:
             ax.set_ylim(0, 1.02)
             _style_axes(ax)
             ax.set_title(title, fontsize=10, color=INK, loc="left")
-            ax.set_xlabel("Training designs", fontsize=9, color=INK)
+            ax.set_xlabel("Labelled designs (train + validation)", fontsize=9, color=INK)
         axes[0].set_ylabel("Empirical 90% coverage", fontsize=9, color=INK)
         handles, labels = axes[0].get_legend_handles_labels()
         fig.legend(handles, labels, loc="upper center", ncol=3, frameon=False, fontsize=8.5,

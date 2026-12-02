@@ -1,0 +1,228 @@
+{
+  "overwrite_output": false,
+  "min_train_samples": 4,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "calibration_split": "val_half",
+  "ensemble": {
+    "members": 5
+  },
+  "save_predictions": true,
+  "tuning_budget": "MLP, B, C: 4 candidates each. B and C share the same field_weight x learning-rate grid; C adds a fixed physics_weight of 0.1, so B vs C isolates the physics term. Ridge, RF, GP as in v1.1.",
+  "model_config": {
+    "ridge": {
+      "alphas": [
+        0.0001,
+        0.001,
+        0.01,
+        0.1,
+        1.0,
+        10.0
+      ],
+      "degrees": [
+        1,
+        2,
+        3
+      ]
+    },
+    "random_forest": {
+      "n_estimators": 300,
+      "min_samples_leaf": [
+        1,
+        2,
+        4
+      ]
+    },
+    "gaussian_process": {
+      "n_restarts": 1
+    },
+    "mlp": {
+      "model": {
+        "hidden_sizes": [
+          64,
+          64
+        ],
+        "activation": "tanh"
+      },
+      "training": {
+        "epochs": 1000,
+        "early_stopping_patience": 100,
+        "batch_size": 64,
+        "learning_rate": 0.001
+      },
+      "candidates": [
+        {
+          "model": {
+            "hidden_sizes": [
+              64,
+              64
+            ]
+          },
+          "training": {
+            "learning_rate": 0.001
+          }
+        },
+        {
+          "model": {
+            "hidden_sizes": [
+              64,
+              64
+            ]
+          },
+          "training": {
+            "learning_rate": 0.003
+          }
+        },
+        {
+          "model": {
+            "hidden_sizes": [
+              128,
+              128
+            ]
+          },
+          "training": {
+            "learning_rate": 0.001
+          }
+        },
+        {
+          "model": {
+            "hidden_sizes": [
+              128,
+              128
+            ]
+          },
+          "training": {
+            "learning_rate": 0.003
+          }
+        }
+      ]
+    },
+    "hybrid_b": {
+      "training": {
+        "epochs": 1000,
+        "early_stopping_patience": 100,
+        "batch_size": 64,
+        "learning_rate": 0.001
+      },
+      "activation": "tanh",
+      "candidates": [
+        {
+          "field_weight": 0.1,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.001
+          }
+        },
+        {
+          "field_weight": 0.1,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.003
+          }
+        },
+        {
+          "field_weight": 1.0,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.001
+          }
+        },
+        {
+          "field_weight": 1.0,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.003
+          }
+        }
+      ]
+    },
+    "hybrid_c": {
+      "training": {
+        "epochs": 1000,
+        "early_stopping_patience": 100,
+        "batch_size": 64,
+        "learning_rate": 0.001
+      },
+      "activation": "tanh",
+      "candidates": [
+        {
+          "field_weight": 0.1,
+          "physics_weight": 0.1,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.001
+          }
+        },
+        {
+          "field_weight": 0.1,
+          "physics_weight": 0.1,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.003
+          }
+        },
+        {
+          "field_weight": 1.0,
+          "physics_weight": 0.1,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.001
+          }
+        },
+        {
+          "field_weight": 1.0,
+          "physics_weight": 0.1,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.003
+          }
+        }
+      ]
+    }
+  },
+  "description": "NeonBench 0.2 F3: subpixel labels, isolated OOD categories, budgets count validation designs.",
+  "output_directory": "output/studies/neonbench_v02/F3_final",
+  "models": [
+    "ridge",
+    "random_forest",
+    "gaussian_process",
+    "mlp",
+    "hybrid_b",
+    "hybrid_c"
+  ],
+  "datasets": [
+    {
+      "path": "output/neonbench/F3/F3_final.h5"
+    }
+  ],
+  "train_design_budgets": [
+    10,
+    20,
+    40,
+    80,
+    160,
+    "all"
+  ],
+  "budget_counts_validation": true
+}

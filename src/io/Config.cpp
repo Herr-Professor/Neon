@@ -243,6 +243,15 @@ SimulationConfig loadConfig(const std::filesystem::path& path) {
         }
     }
 
+    if (json.contains("geometry")) {
+        const std::string averaging = json.at("geometry").value("averaging", "staircase");
+        if (averaging == "arithmetic") {
+            config.geometry_averaging = GeometryAveraging::Arithmetic;
+        } else if (averaging != "staircase") {
+            throw std::runtime_error("Unsupported geometry.averaging: " + averaging);
+        }
+    }
+
     if (!json.contains("source")) {
         throw std::runtime_error("Configuration is missing the source section.");
     }
@@ -359,6 +368,11 @@ nlohmann::json configToJson(const SimulationConfig& config, const double wavelen
                   {"polynomial_order", config.physics.absorbing_layer.pml.polynomial_order},
               }},
          }},
+    };
+
+    json["geometry"] = {
+        {"averaging",
+         config.geometry_averaging == GeometryAveraging::Arithmetic ? "arithmetic" : "staircase"},
     };
 
     json["structures"] = nlohmann::json::array();

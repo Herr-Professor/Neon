@@ -36,6 +36,7 @@ from typing import Any
 import numpy as np
 
 from ai.benchmark.families import REPO_ROOT, families, resonance_wavelength
+from ai.benchmark.theory import nominal_transmission
 from ai.benchmark.targets import (
     f1_targets,
     f1_y_uniformity,
@@ -78,7 +79,7 @@ def _solve_with_config(
 ) -> dict[str, Any]:
     import copy
 
-    from ai.benchmark.families import build_sample_config
+    from ai.benchmark.families import build_sample_config, refine_grid
     from ai.utils import load_json
 
     config = build_sample_config(
@@ -97,17 +98,7 @@ def _solve_with_config(
         config["observables"]["reference"]["write_reference_field"] = True
     else:
         config["observables"]["reference"]["enabled"] = False
-    if grid_scale != 1:
-        config["grid"]["dx"] /= grid_scale
-        config["grid"]["dy"] /= grid_scale
-        config["grid"]["nx"] = (config["grid"]["nx"] - 1) * grid_scale + 1
-        config["grid"]["ny"] = (config["grid"]["ny"] - 1) * grid_scale + 1
-        for key in ("x_index", "y_min_index", "y_max_index"):
-            config["source"][key] *= grid_scale
-        for key in ("left_x_index", "right_x_index", "y_min_index", "y_max_index"):
-            config["monitors"][key] *= grid_scale
-        pml = config["physics"]["absorbing_layer"]["pml"]
-        pml["cells"] = pml["cells"] * grid_scale
+    refine_grid(config, grid_scale)
     if _run_solve(root, binary, config, run_dir) != 0:
         raise RuntimeError(f"solve failed in {run_dir}")
     return config
@@ -274,7 +265,7 @@ def _family_error_at_grid(
         summary = read_summary_csv(run_dir / "summary.csv")
         targets = reference_observables(summary)
         tmm = _tmm_transmittance(family, params, wavelength, run_dir=run_dir)
-        cont = _tmm_transmittance_continuous(family, params, wavelength)
+        cont = nominal_transmission(structures, wavelength)
         error = abs(targets["T"] - cont["T"])
         return error, {"T": targets["T"], "T_cont": cont["T"], "R": targets["R"],
                        "T_tmm": tmm["T"]}
@@ -321,7 +312,7 @@ def _covered_cells(run_dir: Path) -> tuple[list[float], int, int]:
     value (1.0) so the inter-layer propagation stays phase-faithful."""
     epsilon = np.loadtxt(run_dir / "epsilon_real.csv", delimiter=",", ndmin=2)
     row = epsilon.shape[0] // 2
-    covered = [i for i, value in enumerate(epsilon[row]) if value > 1.01]
+    covered = [i for i, value in enumerate(epsilon[row]) if abs(value - 1.0) > 1.0e-9]
     if not covered:
         return [1.0], 0, 1
     i0 = covered[0]
@@ -385,36 +376,6 @@ def _tmm_transmittance(
     t = c / a
     r = b / a
     return {"T": abs(t) ** 2, "r": complex(r), "t": complex(t)}
-
-
-def _tmm_transmittance_continuous(family: str, params: dict[str, float], wavelength: float) -> dict[str, Any]:
-    """Continuous-limit (dx -> 0) transfer-matrix transmittance of the nominal
-    design: the exact analytic baseline for the convergence row."""
-    k0 = 2.0 * math.pi / wavelength
-    if family == "F2":
-        layers = [(params["epsilon_real"], params["thickness"])]
-    else:
-        layers = [
-            (params["epsilon_hl"], params["thickness_hl"]),
-            (params["epsilon_l"], params["thickness_l"]),
-            (params["epsilon_hl"], params["thickness_hl"]),
-        ]
-    m = np.eye(2)
-    for eps, thickness in layers:
-        k = k0 * math.sqrt(eps)
-        m = np.array(
-            [[math.cos(k * thickness), math.sin(k * thickness) / k],
-             [-k * math.sin(k * thickness), math.cos(k * thickness)]],
-            dtype=complex,
-        ) @ m
-    a = np.array(
-        [[m[0, 0] - 1j * k0 * m[0, 1], -1.0],
-         [m[1, 0] - 1j * k0 * m[1, 1], -1j * k0]],
-        dtype=complex,
-    )
-    b = np.array([-m[0, 0] - 1j * k0 * m[0, 1], -m[1, 0] - 1j * k0 * m[1, 1]], dtype=complex)
-    r, t = np.linalg.solve(a, b)
-    return {"T": float(abs(t) ** 2), "r": complex(r), "t": complex(t)}
 
 
 def _exterior_l2_error(
@@ -671,6 +632,13 @@ def _family_f1(root: Path, binary: Path) -> dict[str, Any]:
                      "incident |E| uniform along y to 1% in the interior")}
 
 
+def _nominal_error(family: str, params: dict[str, float], wavelength: float,
+                   targets: dict[str, Any]) -> dict[str, float]:
+    """Error against the nominal design, not the rasterized one."""
+    theory = nominal_transmission(families()[family].build_structures(params), wavelength)
+    return {"dT_nominal": abs(targets["T"] - theory["T"]), "dR_nominal": abs(targets["R"] - theory["R"])}
+
+
 def _family_f2(root: Path, binary: Path) -> dict[str, Any]:
     base = json.loads(families()["F2"].base_config_path.read_text())
     rows: list[dict[str, Any]] = []
@@ -695,13 +663,16 @@ def _family_f2(root: Path, binary: Path) -> dict[str, Any]:
             "thickness": thickness, "epsilon_real": epsilon, "wavelength": wavelength,
             "dT": abs(targets["T"] - tmm["T"]), "dR": abs(targets["R"] - 1 + tmm["T"]),
             "t_phase_deg": t_phase_deg, "T": targets["T"], "T_tmm": tmm["T"],
+            **_nominal_error("F2", params, wavelength, targets),
         })
     mean_dt = float(np.mean([row["dT"] for row in rows]))
     mean_dr = float(np.mean([row["dR"] for row in rows]))
     mean_phase = float(np.mean([row["t_phase_deg"] for row in rows]))
-    passed = bool(mean_dt <= 0.02 and mean_dr <= 0.02 and mean_phase <= 5.0)
+    nominal = {k: float(np.mean([row[k] for row in rows])) for k in ("dT_nominal", "dR_nominal")}
+    passed = bool(mean_dt <= 0.02 and mean_dr <= 0.02 and mean_phase <= 5.0
+                  and max(nominal.values()) <= 0.02)
     return {"row": "family", "family": "F2", "passed": passed,
-            "mean_dT": mean_dt, "mean_dR": mean_dr, "mean_t_phase_deg": mean_phase,
+            **nominal, "mean_dT": mean_dt, "mean_dR": mean_dr, "mean_t_phase_deg": mean_phase,
             "results": rows}
 
 
@@ -726,12 +697,14 @@ def _family_f3(root: Path, binary: Path) -> dict[str, Any]:
             "dR": abs(targets["R"] - abs(tmm["r"]) ** 2),
             "T": targets["T"], "T_tmm": tmm["T"],
             "R": targets["R"], "R_tmm": abs(tmm["r"]) ** 2,
+            **_nominal_error("F3", params, wavelength, targets),
         })
     mean_dt = float(np.mean([row["dT"] for row in rows]))
     mean_dr = float(np.mean([row["dR"] for row in rows]))
-    passed = bool(mean_dt <= 0.03 and mean_dr <= 0.03)
+    nominal = {k: float(np.mean([row[k] for row in rows])) for k in ("dT_nominal", "dR_nominal")}
+    passed = bool(mean_dt <= 0.03 and mean_dr <= 0.03 and max(nominal.values()) <= 0.03)
     return {"row": "family", "family": "F3", "passed": passed,
-            "mean_dT": mean_dt, "mean_dR": mean_dr, "results": rows}
+            **nominal, "mean_dT": mean_dt, "mean_dR": mean_dr, "results": rows}
 
 
 def _family_f4(root: Path, binary: Path) -> dict[str, Any]:

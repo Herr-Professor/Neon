@@ -134,6 +134,7 @@ if(NEON_BUILD_TESTS AND BUILD_TESTING)
                     "${NEON_PYTHON_TEST_EXECUTABLE}"
                     "${PROJECT_SOURCE_DIR}/tests/python/test_study_pipeline.py"
                     "${PROJECT_SOURCE_DIR}"
+                    "${PROJECT_BINARY_DIR}"
             )
             set_tests_properties(
                 neon_study_pipeline

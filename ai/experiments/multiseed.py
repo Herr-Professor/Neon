@@ -14,11 +14,16 @@ Deep ensembles are built from independently seeded MLPs on the same subset:
 for study seed s, members use seeds 1000 * (s + 1) + m.
 
 Post-hoc calibration: for every model with a predictive std, a per-target
-variance scale c_k = sqrt(mean((e / std)^2)) is fit on the validation split
-(the NLL-optimal rescaling of a Gaussian predictive) and the ``*_cal`` columns
-report coverage / NLL with std * c_k. The validation split is the same one used
-for early stopping and hyperparameter choice, so calibrated numbers are mildly
-optimistic; a disjoint calibration split is the stricter variant.
+variance scale c_k = sqrt(mean((e / std)^2)) (the NLL-optimal rescaling of a
+Gaussian predictive) is fit on a calibration split and the ``*_cal`` columns
+report coverage / NLL with std * c_k. By default (``calibration_split:
+"val_half"``) the validation designs are halved: one half selects / early-stops,
+the other only calibrates, so calibration is disjoint from model fitting and
+selection. ``"val"`` reuses the whole validation split for both (optimistic).
+
+MLP tuning: ``model_config.mlp.candidates`` is the declared search space; the
+chosen override (recorded in the ``selected`` column) is reused by the ensemble
+members for the same (budget, seed).
 
 Outputs (in ``output_directory``):
   runs.csv          one row per (family, model, budget, seed, split)
@@ -45,22 +50,25 @@ from scipy import stats
 from ai.datasets.neonbench import load_neonbench_dataset, ood_split_names
 from ai.datasets.tabular import SplitArray, TabularDataset, apply_design_limits_with_seed
 from ai.experiments.metrics import point_metrics, uncertainty_metrics
-from ai.experiments.models import fit_model
+from ai.experiments import hybrid
+from ai.experiments.models import fit_model, mlp_member_config
 from ai.utils import load_json, resolve_repo_path, write_csv_rows, write_json
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUN_FIELDS = [
-    "family", "model", "budget", "train_designs", "train_samples", "seed", "split",
+    "family", "model", "budget", "train_designs", "total_designs", "train_samples", "seed", "split",
     "n_samples", "n_designs",
     "mean_mae", "mean_rmse", "worst_abs",
     "coverage_90", "coverage_95", "mean_nll", "spearman_err_std",
     "coverage_90_cal", "coverage_95_cal", "mean_nll_cal",
-    "fit_seconds",
+    "fit_seconds", "selected",
 ]
 AGG_METRICS = [
     "mean_mae", "mean_rmse", "worst_abs", "coverage_90", "mean_nll", "spearman_err_std",
-    "coverage_90_cal", "mean_nll_cal", "train_designs",
+    "coverage_90_cal", "mean_nll_cal", "train_designs", "total_designs",
 ]
+
+HYBRID_MODELS = {"hybrid_b": "B", "hybrid_c": "C"}
 
 Predictor = Callable[[np.ndarray], tuple[np.ndarray, "np.ndarray | None"]]
 
@@ -80,12 +88,15 @@ def run_study(config: dict[str, Any], *, repo_root: Path = REPO_ROOT) -> dict[st
     n_members = int(config.get("ensemble", {"members": 5}).get("members", 0))
     budgets = list(config.get("train_design_budgets", ["all"]))
     save_predictions = bool(config.get("save_predictions", True))
+    count_validation = bool(config.get("budget_counts_validation", False))
+    calibration_mode = str(config.get("calibration_split", "val_half"))
     min_train = int(config.get("min_train_samples", 4))
 
     rows: list[dict[str, Any]] = []
     datasets_meta: dict[str, Any] = {}
     skipped_datasets: dict[str, str] = {}
     skipped_budgets: list[dict[str, Any]] = []
+    hybrid_info: list[dict[str, Any]] = []
     started = time.time()
     for entry in config["datasets"]:
         dataset = load_neonbench_dataset(
@@ -108,32 +119,66 @@ def run_study(config: dict[str, Any], *, repo_root: Path = REPO_ROOT) -> dict[st
         n_train_designs = len({r["design_id"] for r in dataset.train.rows})
 
         for budget in budgets:
-            n_designs = resolve_budget(budget, n_train_designs)
-            if n_designs is None:
-                skipped_budgets.append({"family": family, "budget": budget, "reason": f"exceeds {n_train_designs} train designs"})
+            # With budget_counts_validation the budget is every labelled design a
+            # model may touch: train + selection + calibration, in the dataset's
+            # own train:val proportion.
+            n_val_designs = len({r["design_id"] for r in dataset.val.rows})
+            pool = n_train_designs + (n_val_designs if count_validation else 0)
+            n_total = resolve_budget(budget, pool)
+            if n_total is None:
+                skipped_budgets.append({"family": family, "budget": budget, "reason": f"exceeds {pool} train designs"})
                 continue
+            n_designs, n_val = n_total, None
+            if count_validation:
+                n_val = min(n_val_designs, max(2, round(n_total * n_val_designs / pool)))
+                n_designs = n_total - n_val
             for seed in seeds:
                 subset = _train_subset(dataset, n_designs, n_train_designs, seed)
+                if n_val is not None and n_val < n_val_designs:
+                    subset = apply_design_limits_with_seed(subset, {"val": n_val}, selection_seed=seed)
                 if subset.train.features.shape[0] < min_train:
                     skipped_budgets.append({"family": family, "budget": budget, "seed": seed, "reason": "too few samples"})
                     continue
+                select_split, calibration_split = split_validation(subset.val, calibration_mode, seed)
                 context = {
                     "family": family, "budget": str(budget), "train_designs": n_designs,
+                    "total_designs": n_total,
                     "train_samples": int(subset.train.features.shape[0]), "seed": seed,
                 }
+                selected_mlp: dict[str, Any] | None = None
                 for model_name in models:
                     t0 = time.time()
+                    if model_name in HYBRID_MODELS:
+                        if not hybrid.supports(family):
+                            continue  # centerline-window hybrids exist for F2/F3 only
+                        hybrid_config = {
+                            **model_configs.get(model_name, {}),
+                            "family": family, "variant": HYBRID_MODELS[model_name],
+                            "dataset_path": str(resolve_repo_path(repo_root, entry["path"]).resolve()),
+                            "feature_columns": dataset.feature_columns,
+                        }
+                        predict, info = hybrid.fit_hybrid(subset.train, select_split, seed=seed, config=hybrid_config)
+                        hybrid_info.append({**context, "model": model_name, **{
+                            k: info[k] for k in ("selected", "best_epoch", "val_field_rel_l2", "val_physics_residual")
+                        }})
+                        _evaluate(rows, output_dir, context, model_name, predict, subset, eval_splits,
+                                  time.time() - t0, save_predictions, calibration_split, selected=info.get("selected"))
+                        continue
                     fitted = fit_model(
-                        model_name, subset.train, subset.val, seed=seed,
+                        model_name, subset.train, select_split, seed=seed,
                         config=model_configs.get(model_name, {}),
                     )
+                    if model_name == "mlp":
+                        selected_mlp = fitted.info.get("selected")
                     _evaluate(rows, output_dir, context, model_name, fitted.predict, subset, eval_splits,
-                              time.time() - t0, save_predictions)
+                              time.time() - t0, save_predictions, calibration_split,
+                              selected=fitted.info.get("selected"))
                 if n_members > 1:
                     t0 = time.time()
+                    member_config = mlp_member_config(model_configs.get("mlp", {}), selected_mlp)
                     members = [
-                        fit_model("mlp", subset.train, subset.val, seed=1000 * (seed + 1) + member,
-                                  config=model_configs.get("mlp", {}))
+                        fit_model("mlp", subset.train, select_split, seed=1000 * (seed + 1) + member,
+                                  config=member_config)
                         for member in range(n_members)
                     ]
 
@@ -142,7 +187,8 @@ def run_study(config: dict[str, Any], *, repo_root: Path = REPO_ROOT) -> dict[st
                         return preds.mean(axis=0), preds.std(axis=0, ddof=1)
 
                     _evaluate(rows, output_dir, context, f"mlp_ensemble{n_members}", ensemble, subset,
-                              eval_splits, time.time() - t0, save_predictions)
+                              eval_splits, time.time() - t0, save_predictions, calibration_split,
+                              selected=selected_mlp)
             print(f"{family} budget={budget} ({n_designs} designs) done, {time.time() - started:.0f}s")
 
     aggregated = aggregate(rows)
@@ -162,6 +208,7 @@ def run_study(config: dict[str, Any], *, repo_root: Path = REPO_ROOT) -> dict[st
         "environment": _environment(),
         "elapsed_seconds": time.time() - started,
         "n_runs": len(rows),
+        "hybrid_fits": hybrid_info,
     }
     write_json(output_dir / "summary.json", summary)
     return summary
@@ -183,13 +230,41 @@ def _train_subset(dataset: TabularDataset, n_designs: int, n_train_designs: int,
     return apply_design_limits_with_seed(dataset, {"train": n_designs}, selection_seed=seed)
 
 
+def split_validation(val: SplitArray, mode: str, seed: int) -> tuple[SplitArray, SplitArray]:
+    """(selection split, calibration split).
+
+    ``val_half``: the validation designs are split in two by design identity with
+    ``seed``; one half is used for early stopping / hyperparameter selection, the
+    other only to fit the post-hoc variance scale, so calibration never sees data
+    that influenced the model. ``val``: both roles use the full validation split
+    (the v1-dev behaviour, mildly optimistic).
+    """
+    if mode == "val":
+        return val, val
+    if mode != "val_half":
+        raise ValueError(f"unknown calibration_split '{mode}'")
+    designs = sorted({r["design_id"] for r in val.rows})
+    if len(designs) < 2:
+        return val, val
+    rng = np.random.default_rng(10_000 + seed)
+    calibration = set(rng.permutation(np.asarray(designs, dtype=object))[: len(designs) // 2].tolist())
+
+    def take(keep) -> SplitArray:
+        index = [i for i, r in enumerate(val.rows) if keep(r["design_id"])]
+        return SplitArray(features=val.features[index], targets=val.targets[index], rows=[val.rows[i] for i in index])
+
+    return take(lambda d: d not in calibration), take(lambda d: d in calibration)
+
+
 def _evaluate(rows, output_dir, context, model_name, predict: Predictor, dataset: TabularDataset,
-              eval_splits, fit_seconds, save_predictions) -> None:
-    scale = _calibration_scale(predict, dataset.val, dataset.target_columns)
+              eval_splits, fit_seconds, save_predictions, calibration_split: SplitArray,
+              selected: dict[str, Any] | None = None) -> None:
+    scale = _calibration_scale(predict, calibration_split, dataset.target_columns)
     for split in eval_splits:
         data = dataset.splits[split]
         mean, std = predict(data.features)
         row = _row(context, model_name, split, data, dataset.target_columns, mean, std, scale, fit_seconds)
+        row["selected"] = "" if not selected else json.dumps(selected, sort_keys=True, separators=(",", ":"))
         rows.append(row)
         if save_predictions:
             path = output_dir / "predictions" / (
@@ -198,6 +273,7 @@ def _evaluate(rows, output_dir, context, model_name, predict: Predictor, dataset
             np.savez_compressed(
                 path,
                 sample_ids=np.asarray([r["sample_id"] for r in data.rows]),
+                design_ids=np.asarray([r["design_id"] for r in data.rows]),
                 reference=data.targets,
                 mean=mean,
                 std=np.full_like(mean, np.nan) if std is None else std,

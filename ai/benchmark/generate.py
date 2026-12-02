@@ -34,6 +34,7 @@ from ai.benchmark.families import (
     build_sample_config,
     families,
     family_wavelengths,
+    refine_grid,
 )
 from ai.benchmark.ids import compute_ids
 from ai.benchmark.ood import (
@@ -43,7 +44,7 @@ from ai.benchmark.ood import (
     ood_wavelengths,
     sample_ood_designs,
 )
-from ai.benchmark.provenance import build_provenance, config_hash
+from ai.benchmark.provenance import binary_sha256, build_provenance, config_hash
 from ai.benchmark.quality import check_sample, energy_balance_violation
 from ai.benchmark.splits import assign_splits, split_manifest
 from ai.benchmark.storage import stamp_dataset, store_sample, verify_dataset
@@ -75,17 +76,7 @@ def _sample_request(
         case_name=f"{family}_{design_id}",
         pml_scale_cells=pml_scale_cells,
     )
-    if resolution_scale != 1:
-        config["grid"]["dx"] = config["grid"]["dx"] / resolution_scale
-        config["grid"]["dy"] = config["grid"]["dy"] / resolution_scale
-        config["grid"]["nx"] = (config["grid"]["nx"] - 1) * resolution_scale + 1
-        config["grid"]["ny"] = (config["grid"]["ny"] - 1) * resolution_scale + 1
-        for key in ("x_index", "y_min_index", "y_max_index"):
-            config["source"][key] = config["source"][key] * resolution_scale
-        for key in ("left_x_index", "right_x_index", "y_min_index", "y_max_index"):
-            config["monitors"][key] = config["monitors"][key] * resolution_scale
-        pml = config["physics"]["absorbing_layer"]["pml"]
-        pml["cells"] = pml["cells"] * resolution_scale
+    refine_grid(config, resolution_scale)
     resolution = float(config["grid"]["dx"])
     identifiers = compute_ids(family, params, wavelength, resolution, config)
     request = {
@@ -133,9 +124,8 @@ def _run_one(request: dict[str, Any], binary: Path, repo_root: Path) -> dict[str
     if marker_path.exists():
         try:
             marker = json.loads(marker_path.read_text())
-            if marker.get("sample_id") == identifiers.sample_id and marker.get(
-                "config_hash"
-            ) == request["config_hash"]:
+            # Same sample, same config AND same solver binary.
+            if marker == {**_request_fingerprint(request), "binary_sha256": binary_sha256(binary)}:
                 completed = True
         except Exception:
             completed = False
@@ -151,7 +141,10 @@ def _run_one(request: dict[str, Any], binary: Path, repo_root: Path) -> dict[str
         exit_code = result.returncode
         (run_dir / "stdout.log").write_text(result.stdout)
         (run_dir / "stderr.log").write_text(result.stderr)
-        write_json(marker_path, _request_fingerprint(request))
+        if exit_code == 0:  # a failed solve must never look completed on resume
+            write_json(marker_path, {**_request_fingerprint(request), "binary_sha256": binary_sha256(binary)})
+        else:
+            marker_path.unlink(missing_ok=True)
     return {"request": request, "exit_code": exit_code}
 
 
@@ -235,12 +228,12 @@ def build_sample_requests(
                 # probe; only F4 wavelength_shift probes off-resonance by design
                 # (and so carries per-sample observables, not per-design targets).
                 f4_scan = solve_spec.key == "F4" and category != "wavelength_shift"
-                if source_family or f4_scan:
-                    wavelengths = family_wavelengths(solve_spec, params)
-                else:
+                # Only wavelength_shift leaves the ID wavelength grid, so every
+                # other category isolates the shift it is named after.
+                if category == "wavelength_shift":
                     wavelengths = ood_wavelengths(family, params)
-                if not f4_scan:
-                    wavelengths = wavelengths[:2]
+                else:
+                    wavelengths = family_wavelengths(solve_spec, params)
                 for position, wavelength in enumerate(wavelengths):
                     run_dir = runs_root / f"{design_id}_w{position:02d}"
                     resolution_scale = 2 if category == "resolution_shift" else 1

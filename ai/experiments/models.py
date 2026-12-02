@@ -157,8 +157,42 @@ def _fit_gaussian_process(x_tr, y_tr, x_va, y_va, *, seed: int, config: dict[str
 
 
 def _fit_mlp(x_tr, y_tr, x_va, y_va, *, seed: int, config: dict[str, Any]):
-    """Model A: same architecture/optimizer as ai/training/workflow.py, trained in
-    memory with early stopping on the validation loss; best weights restored."""
+    """Model A. With ``config["candidates"]`` (the declared tuning budget, protocol
+    section 5) each candidate overrides ``model``/``training`` and is trained with
+    the same seed; the lowest validation loss wins, as for ridge and RF. The chosen
+    overrides are returned in ``info["selected"]`` so ensemble members reuse them."""
+    candidates = config.get("candidates")
+    if not candidates:
+        return _fit_mlp_single(x_tr, y_tr, x_va, y_va, seed=seed, config=config)
+    best = None
+    trials = []
+    for index, override in enumerate(candidates):
+        merged = _merge_mlp_config(config, override)
+        predict, info = _fit_mlp_single(x_tr, y_tr, x_va, y_va, seed=seed, config=merged)
+        trials.append({"candidate": index, "val_mse_scaled": info["val_mse_scaled"]})
+        if best is None or info["val_mse_scaled"] < best[1]["val_mse_scaled"]:
+            best = (predict, info, index, override)
+    predict, info, index, override = best
+    info.update({"selected": override, "selected_index": index, "tuning_trials": trials})
+    return predict, info
+
+
+def mlp_member_config(config: dict[str, Any], selected: dict[str, Any] | None) -> dict[str, Any]:
+    """Config for ensemble members: the base MLP config plus the tuned override."""
+    base = {k: v for k, v in config.items() if k != "candidates"}
+    return _merge_mlp_config(base, selected or {})
+
+
+def _merge_mlp_config(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    merged = {k: v for k, v in base.items() if k != "candidates"}
+    for section in ("model", "training"):
+        merged[section] = {**base.get(section, {}), **override.get(section, {})}
+    return merged
+
+
+def _fit_mlp_single(x_tr, y_tr, x_va, y_va, *, seed: int, config: dict[str, Any]):
+    """Same architecture/optimizer as ai/training/workflow.py, trained in memory
+    with early stopping on the validation loss; best weights restored."""
     torch.manual_seed(seed)
     np.random.seed(seed)
     model_config = config.get("model", {"hidden_sizes": [64, 64], "activation": "tanh"})

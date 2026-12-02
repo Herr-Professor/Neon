@@ -15,6 +15,10 @@ enum class SourceType { PlaneWaveLine, Point, Manufactured };
 enum class SolverType { SparseLU, BiCGSTAB };
 enum class AbsorberMode { None, Sponge, PML };
 
+// How structures are mapped to the grid. Staircase samples the permittivity at
+// each node. Arithmetic area-averages it over the cell centred on the node.
+enum class GeometryAveraging { Staircase, Arithmetic };
+
 struct SimulationSettings {
     std::string name{"neon_case"};
     std::filesystem::path output_directory{"output/neon_case"};
@@ -143,6 +147,7 @@ struct SimulationConfig {
     GridSpec grid{};
     PhysicsSpec physics{};
     std::vector<StructureSpec> structures;
+    GeometryAveraging geometry_averaging{GeometryAveraging::Staircase};
     SourceSpec source{};
     MonitorSpec monitors{};
     SolverSpec solver{};
