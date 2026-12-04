@@ -23,6 +23,8 @@ from ai.benchmark.families import (
     families,
 )
 
+NEAR_SHIFT = 0.15  # near_parameter: up to 15% of the range outside; far_parameter: 15-50%
+
 OOD_CATEGORIES = (
     "near_parameter",
     "far_parameter",
@@ -61,11 +63,12 @@ def applicability_matrix() -> dict[str, dict[str, str]]:
 
 
 def _outside_shift(value: float, rng: np.random.Generator, lo: float, hi: float,
-                   max_shift: float) -> float:
-    """Sample a value up to max_shift (fraction of range) outside [lo, hi]."""
+                   max_shift: float, min_shift: float = 0.0) -> float:
+    """Sample a value between min_shift and max_shift (fractions of the range)
+    outside [lo, hi]."""
     width = hi - lo
     direction = 1.0 if rng.uniform() < 0.5 else -1.0
-    amount = rng.uniform(0.0, max_shift) * width
+    amount = rng.uniform(min_shift, max_shift) * width
     if direction > 0:
         return hi + amount
     return lo - amount
@@ -91,10 +94,10 @@ def physical_floor(family: str, name: str, domain: ParameterRange) -> float:
 
 
 def sample_design(family: str, rng: np.random.Generator, *, outside: float = 0.0,
-                  material_only: bool = False) -> dict[str, float]:
+                  min_outside: float = 0.0, material_only: bool = False) -> dict[str, float]:
     """Sample a design from the family domain; ``outside`` shifts sampled values
-    outside the bounds by up to ``outside`` fractions of the range. With
-    ``material_only``, only the permittivity parameter is shifted.
+    outside the bounds by ``min_outside`` to ``outside`` fractions of the range.
+    With ``material_only``, only the permittivity parameter is shifted.
 
     A strictly positive parameter whose downward shift would fall below its
     physical floor is reflected to the same shift above the range instead
@@ -109,7 +112,7 @@ def sample_design(family: str, rng: np.random.Generator, *, outside: float = 0.0
         value = rng.uniform(domain.min_value, domain.max_value)
         shift = outside > 0.0 and (not material_only or "epsilon" in name)
         if shift:
-            value = _outside_shift(value, rng, domain.min_value, domain.max_value, outside)
+            value = _outside_shift(value, rng, domain.min_value, domain.max_value, outside, min_outside)
             if is_strictly_positive(name) and value < physical_floor(family, name, domain):
                 value = domain.max_value + (domain.min_value - value)
         params[name] = float(value)
@@ -127,9 +130,11 @@ def sample_ood_designs(
     spec = families()[family]
     rng = np.random.default_rng(seed)
     if category == "near_parameter":
-        return [sample_design(family, rng, outside=0.15) for _ in range(count)]
+        return [sample_design(family, rng, outside=NEAR_SHIFT) for _ in range(count)]
     if category == "far_parameter":
-        return [sample_design(family, rng, outside=0.5) for _ in range(count)]
+        # 15-50% outside, disjoint from near_parameter (0-15%). Amended 2026-12-02:
+        # far previously drew 0-50% and so contained the near band.
+        return [sample_design(family, rng, outside=0.5, min_outside=NEAR_SHIFT) for _ in range(count)]
     if category == "material_shift":
         return [sample_design(family, rng, outside=0.5, material_only=True) for _ in range(count)]
     if category == "wavelength_shift":

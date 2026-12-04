@@ -62,6 +62,26 @@ def check_requests() -> None:
     print("request building OK for", ", ".join(families()))
 
 
+def check_shift_bands() -> None:
+    """near_parameter shifts every continuous parameter 0-15% of its range outside
+    the ID domain, far_parameter 15-50%, so the two splits are disjoint
+    (regression: far drew 0-50% and contained the near band)."""
+    from ai.benchmark.families import families
+    from ai.benchmark.ood import sample_ood_designs
+
+    for family, spec in families().items():
+        for category, lo, hi in (("near_parameter", 0.0, 0.15), ("far_parameter", 0.15, 0.5)):
+            for params in sample_ood_designs(family, category, 200, seed=7):
+                for name, domain in spec.design_params.items():
+                    if name == "m":
+                        continue
+                    width = domain.max_value - domain.min_value
+                    value = params[name]
+                    outside = max(domain.min_value - value, value - domain.max_value, 0.0) / width
+                    assert lo - 1e-9 <= outside <= hi + 1e-9, (family, category, name, value, outside)
+    print("near/far shift bands disjoint OK")
+
+
 def _assert_probes_clear(family: str, request: dict) -> None:
     """Source and monitors must sit in homogeneous background, outside the PML
     and every structure (regression: F2 thick slabs covered the left monitor)."""
@@ -330,6 +350,7 @@ def check_loader_and_study(workdir: Path) -> None:
 
 def main() -> None:
     check_requests()
+    check_shift_bands()
     check_f6_gate()
     with tempfile.TemporaryDirectory() as tmp:
         check_loader_and_study(Path(tmp))

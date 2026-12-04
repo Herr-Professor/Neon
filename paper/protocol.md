@@ -39,7 +39,7 @@ This protocol governs the Neon benchmark study ("Trust but Verify: Physics-Infor
 - Profiles: smoke (<= 16 designs), development (<= 128 designs), final (>= 400 designs per reported family, target >= 500 total reported).
 - Design count and wavelength sample count are tracked separately. Typical: 6 wavelengths per design (in-domain), fewer for OOD.
 - Splits: by design identity. ID: train 60% / validation 20% / test 20%. Multiple wavelengths of one design never span train and test unless wavelength-interpolation is the explicit study target (then the split is recorded as such).
-- OOD sets (each disjoint from ID by design): near parameter shift (<= 15% outside bounds), far parameter shift (<= 50% outside), material shift (epsilon range extension), wavelength shift (outside the ID wavelength grid, same designs not in ID), source/incidence shift (oblique incidence), geometry shift (held-out family or held-out geometry class), resolution shift (different dx at inference).
+- OOD sets (each disjoint from ID by design): near parameter shift (<= 15% outside bounds), far parameter shift (15-50% outside, disjoint from near; amended 2026-12-02, previously <= 50%), material shift (epsilon range extension), wavelength shift (outside the ID wavelength grid, same designs not in ID), source/incidence shift (oblique incidence), geometry shift (held-out family or held-out geometry class), resolution shift (different dx at inference).
 - Provenance per dataset: schema version, generator version, solver identity+hash, config hashes, seeds, parameter-domain spec, split manifest, failed-case manifest, checksums.
 
 ## 5. Models and fair training protocol
