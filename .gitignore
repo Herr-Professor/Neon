@@ -84,3 +84,13 @@ __pycache__/
 # Additional build trees and macOS metadata
 /build_*/
 .DS_Store
+
+# LaTeX build output
+/paper/*.aux
+/paper/*.bbl
+/paper/*.blg
+/paper/*.fdb_latexmk
+/paper/*.fls
+/paper/*.log
+/paper/*.out
+/paper/main.pdf

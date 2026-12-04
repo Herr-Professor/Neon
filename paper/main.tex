@@ -1,0 +1,316 @@
+% NeonBench paper — TMLR draft (started 2026-12-03).
+%
+% Style: TMLR. Put tmlr.sty and tmlr.bst (https://github.com/JmlrOrg/tmlr-style-file)
+% next to this file. Without them the draft falls back to a plain article layout.
+%   TMLR submission (anonymous):  \usepackage{tmlr}
+%   arXiv preprint (named):       \usepackage[preprint]{tmlr}   (check the option name in tmlr.sty)
+% Numbers in tables come from paper/figure_scripts/make_tables.py; never edit them by hand.
+% Every number quoted in the text must match paper/tables/numbers.json.
+
+\documentclass[10pt]{article}
+\IfFileExists{tmlr.sty}{%
+  \usepackage[preprint]{tmlr}%
+  \def\neonbst{tmlr}%
+}{%
+  \usepackage[margin=1in]{geometry}%
+  \usepackage[round]{natbib}%
+  \def\neonbst{plainnat}%
+}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{microtype}
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\ee}{\varepsilon}
+
+\title{NeonBench: Verified Labels and Isolated Distribution Shifts for Electromagnetic Surrogate Models}
+
+\author{\name Farouq Oguntoye \email farouqoguntoye05@gmail.com\\
+       \addr Independent Researcher}
+
+% Fallbacks for the plain-article layout, where \name / \email / \addr are undefined.
+\providecommand{\name}{}
+\providecommand{\email}[1]{\\\texttt{#1}}
+\providecommand{\addr}{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Machine-learned surrogates of electromagnetic solvers are usually evaluated on labels whose accuracy is not reported and on test sets that mix several kinds of distribution shift. We introduce NeonBench, a benchmark of six two-dimensional scattering families built with a finite-difference frequency-domain solver whose labels pass pre-recorded acceptance gates: a manufactured solution, grid convergence, absorbing-boundary reflection, transfer-matrix and Mie references, and a label audit against the nominal (not the rasterized) geometry. Out-of-distribution sets isolate one shift each: near and far parameter extrapolation, material, wavelength and grid resolution. We evaluate ridge regression, random forests, Gaussian processes, multilayer perceptrons, deep ensembles, and two hybrid networks that add a field-prediction head and, optionally, a discrete Helmholtz residual penalty. Training budgets count every labelled design, calibration uses validation designs disjoint from model selection, and model comparisons use a paired design-level bootstrap with Holm correction. Three results stand out. First, the Gaussian process is the most accurate model in distribution on the single-slab family but has twice the error of the neural models under far parameter shift. Second, adding a field-prediction head reduces far-shift error of the scalar predictions by 10--16\% relative to the plain MLP (significant for both hybrids on the slab family and for the residual-regularized hybrid on the multilayer family), whereas the physics residual adds no consistent further gain. Third, deep-ensemble intervals cover 32--88\% of outcomes at the nominal 90\% level before rescaling; validation rescaling repairs in-distribution coverage but not coverage under shift. We also show that on these families the best models' in-distribution errors fall below the labels' own deviation from exact theory, so they measure agreement with the discretized solver, not with physics, and we report the audit failures that preceded the final benchmark. Code (MIT) and data (CC-BY-4.0) are released.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+\label{sec:intro}
+
+Neural networks and other regressors are increasingly used as fast surrogates of electromagnetic solvers, for forward prediction and inside inverse-design loops \citep{peurifoy2018nanophotonic,molesky2018inverse,jiang2021deep,ma2021deep}. Two properties of such surrogates matter most in practice: how much labelled simulation they need, and how they behave once a design leaves the region they were trained on. Both are hard to measure. Labels come from a numerical solver whose discretization error is rarely quantified against the design the surrogate is asked about, and ``out-of-distribution'' test sets often combine several shifts at once, so a degradation cannot be attributed to any one of them.
+
+This paper builds a benchmark in which both problems are addressed explicitly, and reports what the benchmark shows about common surrogate families. Our contributions are:
+
+\begin{enumerate}
+  \item \textbf{A verified reference solver and labels.} A scalar 2D finite-difference frequency-domain (FDFD) Helmholtz solver with stretched-coordinate absorbing layers, subpixel permittivity averaging, and a qualification harness with gates recorded before the corresponding measurements (Section~\ref{sec:solver}). Labels are audited against the nominal geometry, not the rasterized one.
+  \item \textbf{NeonBench.} Six families (homogeneous medium, slab, multilayer, Fabry--P\'erot cavity, dielectric and lossy cylinders), split by design identity, with out-of-distribution (OOD) sets that each isolate one shift (Section~\ref{sec:bench}).
+  \item \textbf{An evaluation protocol} in which budgets count every labelled design, model selection and calibration use disjoint validation designs, five seeds resample both data and initialization, and paired comparisons use a design-level bootstrap with Holm correction (Section~\ref{sec:protocol}).
+  \item \textbf{Findings} on accuracy, data efficiency and uncertainty of seven models, including where the label error bounds what can be concluded (Section~\ref{sec:results}).
+  \item \textbf{A record of what went wrong.} An earlier version of the benchmark passed its solver gates yet had OOD sets confounded with wavelength extrapolation, rasterized labels that did not resolve the design parameters, and a resolution-shift set with an unsourced row. We report these failures and how they were found (Section~\ref{sec:lessons}), because each would have changed the paper's conclusions.
+\end{enumerate}
+
+% ---------------------------------------------------------------------------
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Surrogates for photonics.} Fully connected networks trained on simulated spectra can replace a solver for forward prediction and enable gradient-based inverse design \citep{peurifoy2018nanophotonic}; reviews survey the many architectures since \citep{jiang2021deep,ma2021deep} and the inverse-design setting more broadly \citep{molesky2018inverse}. These studies typically report in-distribution error on solver labels; label accuracy relative to the physical design and behaviour under controlled shift are rarely quantified.
+
+\paragraph{Physics-informed learning.} Physics-informed neural networks add PDE residuals to the loss \citep{raissi2019pinn}, including for nano-optics inverse problems \citep{chen2020pinn_nanooptics}, and their optimization pathologies are well documented \citep{krishnapriyan2021failure}. Our hybrid model C uses the residual only as an auxiliary penalty on a predicted field, not as the primary training signal, and we test whether it helps scalar predictions under shift.
+
+\paragraph{Operator learning and scientific-ML benchmarks.} Neural operators learn maps between function spaces \citep{li2021fno,lu2021deeponet}, and PDEBench \citep{takamoto2022pdebench} standardizes their evaluation. NeonBench is complementary: it targets the small-data, parametric regime in which a handful of design parameters determine scalar observables, and its emphasis is on label verification and isolated shifts rather than on field-to-field learning. Operator baselines are left to future work.
+
+\paragraph{Distribution shift and uncertainty.} WILDS \citep{koh2021wilds} benchmarks naturally occurring shifts; \citet{ovadia2019trust} show that predictive uncertainty degrades under shift. Deep ensembles \citep{lakshminarayanan2017ensembles}, Gaussian processes \citep{rasmussen2006gpml} and post-hoc recalibration \citep{guo2017calibration,kuleshov2018calibrated} are standard tools we evaluate. Our shifts are controlled: each category moves one factor and leaves the others in distribution.
+
+\paragraph{Discretization of material interfaces.} Staircased interfaces introduce first-order errors in finite-difference electromagnetics; subpixel smoothing restores accuracy \citep{farjadpour2006subpixel,oskooi2010meep}. For the scalar $E_z$ polarization used here the field is tangential to every interface and the arithmetic area average is the appropriate smoothing.
+
+% ---------------------------------------------------------------------------
+\section{Reference solver and its validation}
+\label{sec:solver}
+
+\paragraph{Formulation.} We solve the scalar Helmholtz equation for the out-of-plane field $E_z(x,y)$ with time convention $e^{-i\omega t}$,
+\begin{equation}
+  \nabla^2 E_z + k_0^2\, \ee(x,y)\, E_z = f(x,y), \qquad k_0 = 2\pi/\lambda,
+\end{equation}
+on a uniform grid with the standard five-point Laplacian. Lengths are in arbitrary units in which the in-distribution wavelengths lie in $[0.7, 1.3]$ (micrometres, for example). The domain is periodic in $y$ and terminated in $x$ by stretched-coordinate perfectly matched layers \citep{berenger1994pml,shin2012pml} with a quadratic profile. The source is a plane-wave line source over every row of the periodic cell at normal incidence. The sparse system is solved with a direct LU factorization (Eigen, \citealp{eigen}).
+
+\paragraph{Observables.} Forward and backward complex amplitudes are extracted at two monitors in homogeneous background on either side of the structure, and normalized by an identical solve without the structure, giving complex transmission and reflection coefficients $t$ and $r$, and $T = |t|^2$, $R=|r|^2$. For lossless families $1-T-R$ is an energy-closure check; for the lossy family it is the absorption, cross-checked against the volume integral of $k_0^2 \ee'' |E_z|^2$.
+
+\paragraph{Subpixel averaging.} Each grid node receives the area average of the permittivity over the cell centred on it (exact for rectangles, 64-strip quadrature for circles). Without it, the 240 training thicknesses of the slab family map to only 8 distinct rasterized widths, so labels cannot resolve the feature the model is given; with it, every design in every family has a distinct permittivity map (Table~\ref{tab:gates}). The default staircase mode is retained and verified bit-identical to the original solver.
+
+\paragraph{Qualification gates.} The protocol fixed the acceptance thresholds before the measurements they govern; amendments were recorded with their reasons before dependent artifacts were produced (Appendix~\ref{app:deviations}). Table~\ref{tab:gates} lists the outcome. A manufactured solution checks the assembled operator to relative error $7.9\times10^{-7}$. Grid refinement gives second-order convergence (order $2.00$--$2.08$) for the homogeneous, slab and cavity families. For the multilayer and cylinder families the measured order is $2.06$ and $1.63$; their gate was amended to monotone convergence (order $\geq 0.5$) because the reference quantities are first-order-limited at these grid scales. Absorbing-layer reflection, measured as the backward-to-forward amplitude ratio in an empty domain, is at most $1.04\times10^{-3}$ against an amended gate of $1.5\times10^{-3}$, set at the decomposition floor of the monitor at the shortest wavelength. Slab and multilayer transmission agree with a transfer matrix of the discretized structure to $\sim\!2\times10^{-6}$. Cylinder fields agree with the analytic Mie series \citep{bohren1983absorption} to exterior relative $L_2$ error at most $5.6\times10^{-3}$ (gate 5\%), the cavity resonance matches the Fabry--P\'erot estimate to $0.04\%$ (gate 1\%), and the lossy cylinder's absorption $1-T-R$ matches the volume integral to $0.15\%$.
+
+\paragraph{External cross-check.} In a homogeneous medium, with the source outside both absorbing layers and adequate absorbers on both sides, Neon and the independent \texttt{ceviche} FDFD solver \citep{hughes2019ceviche} agree to relative $L_2$ error $2.4\times10^{-3}$ in the shared interior, after accounting for opposite time conventions and source normalizations. We have not cross-checked any structured case against an external solver; the analytic references above carry that weight.
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Label audit and solver qualification of the released data. Audit: mean absolute error of the stored $T$/$R$ (and absorption) labels as a fraction of their in-distribution standard deviation, worst label shown; F2/F3 against the transfer matrix of the nominal layers, F5/F6 against the same design solved at $\Delta x/4$ (60 samples). Gate: $5\%$. F1 has no scattering labels; F4's resonance targets are not audited. Distinct maps: designs with a unique permittivity map. Conv.\ order: Richardson order at the two finest grids with its gate. PML ratio: amended gate $1.5\times10^{-3}$.}
+  \label{tab:gates}
+  \input{tables/gates.tex}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{NeonBench}
+\label{sec:bench}
+
+\paragraph{Families.} Table~\ref{tab:families} summarizes the six families. Every family is a set of designs (a few continuous parameters), each solved at several wavelengths; a sample is one (design, wavelength) pair. Models receive the design parameters and the wavelength; targets are $T$ and $R$ (plus absorption for F6 and the resonance location and peak for F4).
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{NeonBench families. ID wavelengths: $0.7$ to $1.3$ in steps of $0.1$, except F4, which probes five wavelengths around its Fabry--P\'erot resonance $2L\sqrt{\ee}/m$. Released profiles: \emph{final} has 400 ID designs; \emph{dev} has 16.}
+  \label{tab:families}
+  \begin{tabular}{llllr}
+    \toprule
+    Family & Structure & Design parameters (ID range) & $\Delta x$ & Released \\
+    \midrule
+    F1 & homogeneous medium & $\ee \in [1, 2.5]$ & 0.025 & dev \\
+    F2 & single slab & thickness $[0.1, 0.5]$, $\ee \in [1.5, 4]$ & 0.025 & final \\
+    F3 & three-layer stack & $d_H, d_L \in [0.15, 0.35]$, $\ee_H \in [3,5]$, $\ee_L \in [1,2]$ & 0.025 & final \\
+    F4 & Fabry--P\'erot cavity & $L \in [0.6, 1]$, $\ee \in [4, 8]$, order $m\in\{1,2\}$ & 0.025 & dev \\
+    F5 & dielectric cylinder & radius $[0.02, 0.08]$, $\ee \in [1.5, 3]$ & 0.0125 & final \\
+    F6 & lossy cylinder & radius $[0.02, 0.08]$, $\ee' \in [1.5,3]$, $\ee'' \in [0.05, 0.4]$ & 0.0125 & dev \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Splits.} In-distribution (ID) designs are split 60/20/20 into train, validation and test by design identity, so no design contributes wavelengths to two splits. A final-profile family has 240/80/80 designs and $7$ wavelengths each (1680/560/560 samples).
+
+\paragraph{Isolated shifts.} Each OOD category is drawn with its own random stream and changes one factor:
+\begin{itemize}
+  \item \emph{Near parameter} (60 designs): every continuous design parameter is moved $0$--$15\%$ of its range outside the ID domain.
+  \item \emph{Far parameter} (40): every continuous parameter moved $15$--$50\%$ outside, disjoint from near.
+  \item \emph{Material} (40): only the permittivities are moved, $0$--$50\%$ outside; geometry stays in range.
+  \item \emph{Wavelength} (40): ID-range designs evaluated at $\lambda = 0.65$ and $1.35$, half a grid step outside the ID wavelengths.
+  \item \emph{Resolution} (40): ID-range designs solved on a grid refined by $2$.
+  \item \emph{Geometry} (40): designs from another family solved under that family's geometry; these have different parameters and are released for field models but not scored by the scalar models here.
+\end{itemize}
+All categories except wavelength use the ID wavelength grid. Sizes and losses that a downward shift would make non-physical are reflected above the range, so every sample describes the geometry that was solved.
+
+\paragraph{Label audit.} Before any study, labels are compared with an independent reference (Table~\ref{tab:gates}). Against nominal theory the F2 labels deviate by $2.6\times10^{-3}$ on average (2.6\% of the label spread, maximum $0.033$) and the F3 labels by $9.1\times10^{-3}$ (4.2\%, maximum $0.076$), under a 5\% gate. OOD labels are not gated; Table~\ref{tab:labelerr} reports their deviation for F2 and F3. It is largest for F3 wavelength shift ($17.5\times10^{-3}$ on average) and far shift (maximum $0.144$), and smallest under resolution shift, where the finer grid makes the labels more accurate.
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Deviation of the stored $T$ labels from the transfer matrix of the nominal design, mean (max) in units of $10^{-3}$, by split.}
+  \label{tab:labelerr}
+  \input{tables/label_error.tex}
+\end{table}
+
+\paragraph{Provenance.} Every dataset stores the SHA-256 of the solver binary and of every solver source file, the configuration hash of each sample, seeds and split manifests; the test suite rejects a dataset whose recorded solver no longer matches. The git commit is recorded but uncommitted edits to the Python generator are not (Section~\ref{sec:limits}).
+
+% ---------------------------------------------------------------------------
+\section{Models and evaluation protocol}
+\label{sec:protocol}
+
+\paragraph{Models.} All models map standardized (design parameters, wavelength) to standardized targets.
+\begin{itemize}
+  \item \emph{Ridge}: polynomial features of degree 1--3 and penalty $10^{-4}$--$10$, selected on validation.
+  \item \emph{Random forest} \citep{breiman2001rf}: 300 trees, minimum leaf size $\{1,2,4\}$ selected on validation; predictive spread is the across-tree standard deviation.
+  \item \emph{Gaussian process} \citep{rasmussen2006gpml}: one GP per target, ARD Mat\'ern-5/2 kernel with a white-noise term, hyperparameters by marginal likelihood.
+  \item \emph{MLP (model A)}: tanh network, early stopping on validation; the width ($64{\times}64$ or $128{\times}128$) and learning rate ($10^{-3}$ or $3\times10^{-3}$) are selected from four candidates.
+  \item \emph{Deep ensemble} \citep{lakshminarayanan2017ensembles}: five independently initialized MLPs with the selected configuration; spread is the across-member standard deviation.
+  \item \emph{Hybrid B (field head)}: a shared encoder feeds a scalar head ($T$, $R$) and a field head that predicts the complex centerline field on a fixed window from the latent code, the position, $\sin$/$\cos$ phase features of $k_0 x$, and the permittivity profile on the window. The loss is $\mathcal{L}_{\text{scalar}} + w_f \mathcal{L}_{\text{field}}$, with $w_f\in\{0.1,1\}$ and two learning rates selected on validation scalar error. The scalar head reads only the encoder output, so the field task acts as an auxiliary objective.
+  \item \emph{Hybrid C (physics residual)}: B plus $w_p\,\overline{|r|^2}$, where $r = (E_{i+1} - 2E_i + E_{i-1})/\Delta x^2 + k_0^2\ee_i E_i$ is the discrete 1D Helmholtz residual of the \emph{predicted} field, normalized by $k_0^2$, with $w_p = 0.1$ fixed. B and C share the same four-candidate grid, so their difference isolates the residual term. The residual of the true field on the window vanishes to round-off, so the penalty has the right minimizer; it is a soft penalty on predictions, not a constraint.
+\end{itemize}
+The hybrids are defined for the 1D-reducible families F2 and F3 only.
+
+\paragraph{Budgets and seeds.} A budget is the number of labelled designs a model may touch: $10, 20, 40, 80, 160$ or $320$ (all of train and validation), split 3:1 between training and validation. For each budget, five seeds draw the designs without replacement and set every initialization, so seed intervals include data-sampling variance below the full budget. At the full budget only model randomness varies.
+
+\paragraph{Selection and calibration.} Validation designs are halved by design identity: one half selects hyperparameters and early-stops, the other only fits a per-target variance scale $c_k = \sqrt{\mathrm{mean}(z^2)}$ with $z = (y-\mu)/\sigma$, the maximum-likelihood rescaling of a Gaussian predictive. Test and OOD sets are never used for selection.
+
+\paragraph{Metrics and comparisons.} We report mean absolute error averaged over targets, empirical coverage of the nominal 90\% Gaussian interval before and after rescaling, and the Spearman correlation $\rho$ between $|y-\mu|$ and $\sigma$. For a pair of models we average the per-sample error difference within each design and over seeds, and compute a percentile bootstrap over designs (5000 resamples, \citealp{efron1993bootstrap}). $p$-values are Holm-corrected \citep{holm1979} across all model pairs within one family, budget and split, not across splits or families.
+
+% ---------------------------------------------------------------------------
+\section{Results}
+\label{sec:results}
+
+Table~\ref{tab:headline} gives the error of every model at the full budget; Figure~\ref{fig:efficiency} shows how it changes with the budget; Table~\ref{tab:pairs} gives the paired comparisons for F3 (F2 in Appendix~\ref{app:tables}).
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Mean absolute error ($\times10^{-3}$) at the full budget (320 labelled designs), mean over five seeds; best per row in bold. Ens.: 5-member MLP ensemble. B, C: hybrids (F2/F3 only).}
+  \label{tab:headline}
+  \input{tables/headline.tex}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/data_efficiency_F2.png}\\[2pt]
+  \includegraphics[width=\linewidth]{figures/data_efficiency_F3.png}
+  \caption{Mean absolute error against labelled designs for F2 (top) and F3 (bottom), on the ID test set (left) and averaged over the OOD categories (right). Mean over five seeds; F5 in Appendix~\ref{app:tables}.}
+  \label{fig:efficiency}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{F3 paired differences in mean absolute error ($\times10^{-3}$) at the full budget: negative means the first model is better. Brackets: 95\% design-bootstrap interval (unadjusted); bold: Holm-corrected $p<0.05$.}
+  \label{tab:pairs}
+  \input{tables/pairs_F3.tex}
+\end{table}
+
+\paragraph{The best ID model is not the best OOD model.} On F2 the Gaussian process reaches an ID test error of $0.75\times10^{-3}$, a third of the MLP's ($2.24\times10^{-3}$), but its far-shift error is $164\times10^{-3}$ against $84\times10^{-3}$ for the MLP and $71\times10^{-3}$ for the hybrids. The GP's error is significantly larger than the ensemble's on every F2 and F3 OOD split. On F3 the GP and MLP are tied in distribution ($11.2$ vs $11.4\times10^{-3}$). On F5 the GP is best on every split but wavelength shift. Choosing a surrogate from ID test error alone would therefore select the model that extrapolates worst on the two layered families.
+
+\paragraph{A field head helps under shift; the physics residual adds little.} Under far shift both hybrids reduce error relative to the MLP by $13.0\times10^{-3}$ on F2 (B: 95\% interval $[-16.7, -8.8]$; 16\%), and hybrid C by $17.7\times10^{-3}$ on F3 ($[-29.0,-7.1]$; 10\%); B's F3 far-shift gain ($11.6\times10^{-3}$) is not significant after correction. On F3 both hybrids are also better under near, material and wavelength shift, the latter by $36\times10^{-3}$ (41\%) for B. On F2 the hybrids give no significant gain under near or material shift and are slightly worse in distribution ($+0.1$ to $+0.3\times10^{-3}$). The comparison B $-$ C isolates the residual term. On F2 far shift it is zero to the reported precision; elsewhere it is small and changes sign. C is better on F3 ID and resolution shift ($1.6$ and $1.7\times10^{-3}$) and on F2 near shift ($2.4\times10^{-3}$); its advantage on F3 near and far shift is not significant after correction; B is better under wavelength shift on F3 and F2 ($10.1$ and $1.1\times10^{-3}$). We therefore attribute the hybrids' OOD gain to the auxiliary field task and the shared encoder, not to the physics penalty. The predicted fields themselves have validation relative $L_2$ error of about 2.5\% (F2) and 9\% (F3).
+
+\paragraph{Ensembling helps on F3 only.} The five-member ensemble improves on a single MLP by $2.0$--$4.6\times10^{-3}$ on every F3 split (all significant). On F2 the two differ by at most $1.0\times10^{-3}$ in either direction, and only the ID difference ($0.2\times10^{-3}$) is significant.
+
+\paragraph{Data efficiency.} In distribution the neural models and the GP improve steadily with the budget; ridge and the random forest plateau early (Figure~\ref{fig:efficiency}). On F3 the hybrids' mean OOD error is below the MLP's from about 40 labelled designs onward.
+
+\paragraph{Uncertainty is not reliable under shift.} Table~\ref{tab:uncertainty} reports interval coverage and error--spread rank correlation. The raw ensemble is overconfident everywhere: it covers 33--69\% of F2 outcomes and 37--85\% of F3 outcomes at the nominal 90\%. Validation rescaling brings ID coverage to 0.91--0.93 but leaves OOD coverage between 0.35 and 0.93, lowest under far shift (F2 0.73, F3 0.49, F5 0.35). The GP's raw intervals are close to nominal in distribution and under near and far parameter shift on F2 and F3 (0.86--0.93), but cover only 52\% of F2 resolution-shift outcomes and 35\% on F5: the GP does not anticipate the small, systematic label change that a finer grid causes. The random forest's raw intervals are too wide in distribution, so rescaling shrinks them, and its OOD coverage then falls (F2 far shift $0.53\to0.32$). Error--spread rank correlations are modest for all models ($\rho\le0.83$, often below 0.4, negative in some wavelength-shift cases), so the spread is a weak indicator of which predictions are wrong.
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Uncertainty at the full budget: empirical coverage of the nominal 90\% interval before (raw) and after (cal.) validation rescaling, and Spearman $\rho$ between absolute error and predictive spread.}
+  \label{tab:uncertainty}
+  \input{tables/uncertainty.tex}
+\end{table}
+
+\paragraph{Errors below the label noise.} The labels deviate from nominal theory by $2.6\times10^{-3}$ (F2) and $9.1\times10^{-3}$ (F3) on average (Table~\ref{tab:labelerr}). The best ID errors are $0.75\times10^{-3}$ (F2, GP) and $8.1\times10^{-3}$ (F3, ensemble): at or below the label error. This deviation is a deterministic function of the design, so models can learn it; their ID errors measure agreement with the discretized solver, not with Maxwell's equations. Under parameter and material shift the errors are 5--20 times the label deviation, so this caveat does not affect those comparisons; under wavelength and resolution shift on F2 the errors are comparable to the label deviation and should be read with the same caution. F5 is an extreme case: its cylinders are small compared with the wavelength (radius at most $0.08$), so transmission varies little (ID standard deviation $0.015$), and the GP's test error ($2\times10^{-6}$) is below the labels' own accuracy ($1.5\times10^{-5}$ against a $\Delta x/4$ reference). F5 ID results cannot rank models; its OOD splits can.
+
+% ---------------------------------------------------------------------------
+\section{What the earlier version got wrong}
+\label{sec:lessons}
+
+The benchmark was built twice. The first version (v0.1) passed every solver gate, and a full multi-seed study was run on it before an audit found three problems that invalidated its conclusions. We withdrew those results and report them here because the same mistakes are easy to make in any simulation benchmark.
+
+\begin{enumerate}
+  \item \textbf{Confounded shifts.} Every OOD category of F2, F3 and F5 was evaluated only at wavelengths outside the ID grid, so ``parameter'', ``material'' and ``resolution'' shift all included wavelength extrapolation. Now only the wavelength category leaves the ID grid, and a regression test checks this for every request.
+  \item \textbf{Labels that did not resolve the features.} With staircase rasterization, 240 F2 training thicknesses mapped to 8 widths and 240 F5 radii to about 19 discs. The F2 labels deviated from nominal theory by $0.021$ on average, the same size as the MLP error then reported ($0.022$). The solver gates had compared the slab against a transfer matrix of the \emph{discretized} slab and so could not see this. Subpixel averaging and an audit against the nominal design fixed it.
+  \item \textbf{An unsourced row on refined grids.} When the grid was refined for the resolution shift, the source's last row index was multiplied by the refinement factor instead of recomputed, leaving one row of the periodic cell without a source. Energy closure on those samples was $4.5\times10^{-4}$ against $5.7\times10^{-6}$ in distribution. The bug was found only because the F2 convergence gate failed (order $1.60$ against $1.998$); we fixed the grid refinement rather than the gate, and closure on the new resolution-shift samples is $3.5\times10^{-6}$.
+\end{enumerate}
+
+Three smaller issues were also found: training budgets ignored the 80 validation designs, calibration used the same validation designs as model selection, and the far parameter band contained the near band. All are fixed in the released version. The lesson we draw is that passing solver-level gates does not establish that the labels answer the question the benchmark asks; the audit has to compare labels with the design the model is given.
+
+% ---------------------------------------------------------------------------
+\section{Limitations}
+\label{sec:limits}
+
+\begin{itemize}
+  \item \textbf{Scope of the physics.} Scalar 2D, $E_z$ polarization, normal incidence, simple geometries. Oblique incidence is not supported, and F4 and F6 are released at development scale (16 designs) only.
+  \item \textbf{Errors are relative to the solver.} ID errors below the label deviation (Section~\ref{sec:results}) do not indicate physical accuracy. The multilayer and cylinder families pass amended convergence gates (order $\ge 0.5$) rather than the original second-order gate.
+  \item \textbf{External validation.} The only external solver comparison is in a homogeneous medium.
+  \item \textbf{Tuning budgets are small}: four candidates for the MLP and each hybrid, one fixed residual weight for C, one restart for the GP. A larger search could change close comparisons such as B versus C.
+  \item \textbf{Statistics.} Holm correction is within one family, budget and split. Across the 6 splits and 3 families, some individually significant differences are expected by chance.
+  \item \textbf{Post-hoc changes.} The subpixel amendment, the isolated OOD design and the disjoint far band were introduced after seeing results from the earlier version; they are documented with dates and reasons in the protocol (Appendix~\ref{app:deviations}). Final-version results were produced once, after all gates passed.
+  \item \textbf{Provenance.} Datasets record the solver hashes exactly but record only the git commit for the Python generator, not uncommitted edits; the far-band datasets were generated with an edit committed afterwards.
+  \item \textbf{The solver is cheap.} A labelled sample costs 26--49\,ms (Appendix~\ref{app:compute}), so on these families a surrogate offers no meaningful speed-up; the benchmark measures how models learn and extrapolate, not their value as accelerators. Larger 2D or 3D problems would change that trade-off.
+  \item \textbf{No operator or field-level baselines.} The benchmark stores fields, but this paper scores scalar observables only.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Conclusion}
+
+NeonBench pairs a verified 2D electromagnetic solver with labels audited against the nominal design and OOD sets that isolate one shift each. On it, the most accurate in-distribution model extrapolates worst on the layered families, an auxiliary field-prediction task improves extrapolation while an added physics residual does not, and predictive uncertainty that is calibrated in distribution fails under shift. Equally important for anyone building a simulation benchmark: the earlier version of this benchmark passed its solver gates while its labels and shifts did not measure what they were meant to.
+
+\paragraph{Reproducibility.} Code is released under the MIT licence at \url{https://github.com/Herr-Professor/Neon} and data under CC-BY-4.0 at \todo{Zenodo DOI}. Each table in this paper is generated by \texttt{paper/figure\_scripts/make\_tables.py} from the study outputs, and the study configurations, protocol with amendments, and audit log (\texttt{paper/known\_issues.md}) are part of the release.
+
+\bibliographystyle{\neonbst}
+\bibliography{references}
+
+% ---------------------------------------------------------------------------
+\appendix
+
+\section{Protocol amendments}
+\label{app:deviations}
+The protocol (\texttt{paper/protocol.md}) was frozen on 2026-08-09, before any production data were generated. Every later change is dated there with its reason; we summarize them here.
+
+\begin{enumerate}
+  \item \textbf{2026-08-11, manufactured-solution threshold.} The absolute $10^{-6}$ error gate applies to the canonical Dirichlet $(1,1)$ mode. Higher and periodic modes must show monotone second-order convergence but need not reach $10^{-6}$ at a fixed grid, since their truncation error is intrinsically larger.
+  \item \textbf{2026-08-11, full-ring source.} The line source injects into every unique row of the periodic cell (a pre-dataset correction of the source placement).
+  \item \textbf{2026-08-13, absorbing-layer gate $10^{-3}\to1.5\times10^{-3}$.} At the shortest wavelength the forward/backward split at the monitor has an $O((k_0\Delta x)^2)$ bias that absorber strength cannot remove (floor $\approx1.04\times10^{-3}$); the absorber leak itself is $\approx6\times10^{-6}$.
+  \item \textbf{2026-08-13, family-specific convergence gates.} F1, F2 and F4 keep the second-order gate. F3, F5 and F6 require monotone convergence with order $\ge0.5$, because their reference quantities (continuous transfer matrix of thin layers; Mie series against a rasterized cylinder) are first-order-limited at the tested grids.
+  \item \textbf{2026-11-30, subpixel averaging and label audit} (made after seeing results of the earlier version, which were withdrawn). Opt-in arithmetic permittivity averaging; acceptance gates recorded before any averaged label was measured: label error at most 5\% of the label standard deviation against nominal theory (F2/F3) or a $\Delta x/4$ solve (F5/F6), distinct permittivity maps for distinct designs, and refinement or exclusion, never relaxation, for a family that fails. At the same time, non-wavelength OOD categories were restricted to ID wavelengths and budgets were made to count validation designs.
+  \item \textbf{2026-12-02, disjoint far band.} The far parameter shift was changed from $0$--$50\%$ to $15$--$50\%$ outside the ID range, so it no longer contains the near band.
+\end{enumerate}
+
+Not a protocol change but a correction: on 2026-11-30 the grid refinement used for the resolution shift and the convergence gates was found to leave one row of the periodic cell unsourced (Section~\ref{sec:lessons}). It was fixed in code; no gate was changed.
+
+\section{Additional results}
+\label{app:tables}
+
+\begin{table}[h]
+  \centering
+  \small
+  \caption{F2 paired differences in mean absolute error ($\times10^{-3}$) at the full budget; conventions as in Table~\ref{tab:pairs}.}
+  \input{tables/pairs_F2.tex}
+\end{table}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/data_efficiency_F5.png}
+  \caption{F5: mean absolute error against labelled designs.}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/calibration_F2.png}\\[2pt]
+  \includegraphics[width=\linewidth]{figures/calibration_F3.png}\\[2pt]
+  \includegraphics[width=\linewidth]{figures/calibration_F5.png}
+  \caption{Empirical 90\% coverage against labelled designs for F2, F3 and F5, before (left) and after (right) validation rescaling; solid: ID test, dashed: mean over OOD categories.}
+\end{figure}
+
+\section{Hyperparameters and compute}
+\label{app:compute}
+\paragraph{Search spaces.} Ridge: polynomial degree $\{1,2,3\}\times$ penalty $\{10^{-4},10^{-3},10^{-2},10^{-1},1,10\}$. Random forest: 300 trees, minimum leaf size $\{1,2,4\}$. Gaussian process: per-target ARD Mat\'ern-5/2 plus white noise, one optimizer restart. MLP: tanh, width $\{64{\times}64, 128{\times}128\}\times$ learning rate $\{10^{-3}, 3\times10^{-3}\}$, Adam, batch 64, at most 1000 epochs, early stopping with patience 100 on the selection half of validation. Ensemble: five members with the configuration selected for the MLP at the same budget and seed, member seeds $1000(s+1)+m$. Hybrids: encoder $64{\times}64$ (latent 64), scalar head $64$, field head $128{\times}128$, tanh; field weight $\{0.1,1\}\times$ learning rate $\{10^{-3},3\times10^{-3}\}$, otherwise as the MLP; C adds a residual weight of $0.1$. The field window is $x\in[0.700,1.225]$ for F2 and $[0.625,3.375]$ for F3, sampled at $\Delta x=0.025$, past the source and outside both absorbing layers for every F2/F3 sample. Exact configurations are in \texttt{examples/ai/configs/neonbench\_v02/}.
+
+\paragraph{Compute.} All experiments ran on one Apple M1 Pro laptop (8 CPU cores, 16\,GB memory) without a GPU. One labelled sample (structure solve, reference normalization and file output) takes a median of 26\,ms (F2, $70{\times}41$ grid), 49\,ms (F3, $161{\times}41$) and 40\,ms (F5, $161{\times}33$), measured over 10 samples each. The three final-profile studies ran in parallel with two threads each and took 65\,min (F2), 158\,min (F3) and 18\,min (F5) of wall-clock time; the hybrids account for most of the F2 and F3 time.
+
+\end{document}
