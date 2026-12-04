@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use Neon or NeonBench, please cite it as below."
+title: "NeonBench: Verified Labels and Isolated Distribution Shifts for Electromagnetic Surrogate Models"
+authors:
+  - family-names: Oguntoye
+    given-names: Farouq
+    affiliation: Independent Researcher
+license: MIT
+repository-code: "https://github.com/Herr-Professor/Neon"
+version: "0.2.0"
+keywords:
+  - electromagnetics
+  - FDFD
+  - surrogate models
+  - benchmark
+  - distribution shift
+  - uncertainty quantification
+# Add after posting: the arXiv identifier and the Zenodo dataset DOI.

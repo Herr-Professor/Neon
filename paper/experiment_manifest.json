@@ -1,0 +1,125 @@
+{
+  "manifest_version": "0.1",
+  "project": "Neon paper — Trust but Verify: Physics-Informed Electromagnetic Surrogates Under Data Scarcity and Distribution Shift",
+  "last_updated": "2026-08-09",
+  "experiments": [
+    {
+      "id": "audit_build",
+      "phase": 0,
+      "name": "Clean build and native tests",
+      "status": "completed",
+      "config": "build_audit/ (fresh Release)",
+      "outputs": ["build_audit/"],
+      "result_summary": "12/12 ctest passed; 8 C++ + 4 Python smoke",
+      "notes": "Stored build/ left untouched"
+    },
+    {
+      "id": "audit_tmm",
+      "phase": 0,
+      "name": "TMM comparison reproduction",
+      "status": "completed",
+      "command": ".venv/bin/python tests/python/tmm_comparison.py",
+      "outputs": ["output/validation/tmm_comparison_summary.csv", "paper/audit_preserved/tmm_comparison_summary.csv"],
+      "result_summary": "legacy FAIL 0.227910/0.066239; benchmark PASS 0.048891/0.048891 — exact match"
+    },
+    {
+      "id": "audit_ceviche",
+      "phase": 0,
+      "name": "Ceviche comparison reproduction",
+      "status": "completed",
+      "command": ".venv/bin/python tests/python/ceviche_comparison.py",
+      "outputs": ["paper/audit_preserved/ceviche_comparison_summary.json"],
+      "result_summary": "MAE 1.119945, corr 0.873678, FAIL — exact match (legacy metric; superseded by ceviche_crosscheck, see paper/ceviche_diagnosis.md)"
+    },
+    {
+      "id": "ceviche_crosscheck",
+      "phase": 1,
+      "name": "Ceviche cross-check (fixed setup)",
+      "status": "completed",
+      "command": "MPLCONFIGDIR=tmp/mpl PYTHONPATH=. .venv/bin/python tests/python/ceviche_comparison.py",
+      "outputs": ["output/validation/ceviche_comparison_summary.json", "output/validation/ceviche_comparison.png", "output/validation/ceviche_crosscheck/"],
+      "result_summary": "Interior relative L2 2.399e-3 (gate 0.05), interior |E| corr 0.999986, PASS; shipped case A diagnostic reproduces legacy corr 0.873678. Diagnosis: paper/ceviche_diagnosis.md"
+    },
+    {
+      "id": "audit_ood",
+      "phase": 0,
+      "name": "OOD degradation reproduction",
+      "status": "completed",
+      "command": ".venv/bin/python tests/python/ood_degradation_check.py --build-dir build_audit",
+      "outputs": ["output/validation/ood_degradation_summary.csv"],
+      "result_summary": "ID 0.154763 vs OOD 0.198911, MILD — exact match"
+    },
+    {
+      "id": "audit_pml",
+      "phase": 0,
+      "name": "PML vs sponge reproduction",
+      "status": "completed",
+      "command": ".venv/bin/python examples/scripts/validate_suite.py build_audit",
+      "outputs": ["output/validation/pml_validation_summary.csv", "paper/audit_preserved/pml_validation_summary_stored.csv"],
+      "result_summary": "7/7 rows exact match"
+    },
+    {
+      "id": "audit_models_abc",
+      "phase": 0,
+      "name": "Models A/B/C reproduction",
+      "status": "completed",
+      "configs": ["configs/audit_v1/slab_surrogate_train.json", "configs/audit_v1/slab_hybrid_train.json", "configs/audit_v1/slab_hybrid_train_enhanced.json"],
+      "outputs": ["output/audit_v1/slab_surrogate_eval/", "output/audit_v1/slab_hybrid_eval/", "output/audit_v1/slab_hybrid_enhanced_eval/"],
+      "result_summary": "A 0.154763/0.262664, B 0.161593/0.280218, C 0.152214/0.265280 — exact match"
+    },
+    {
+      "id": "audit_enhanced_study",
+      "phase": 0,
+      "name": "Enhanced study reproduction",
+      "status": "completed",
+      "config": "configs/audit_v1/slab_hybrid_enhanced_study.json",
+      "outputs": ["output/audit_v1/slab_hybrid_enhanced_study/"],
+      "result_summary": "full-model table and reduced-data summary (18 rows) exact; paths differ only"
+    },
+    {
+      "id": "audit_ensembles",
+      "phase": 0,
+      "name": "Ensemble A/C reproduction",
+      "status": "completed",
+      "configs": ["configs/audit_v1/slab_surrogate_ensemble.json", "configs/audit_v1/slab_hybrid_enhanced_ensemble.json"],
+      "outputs": ["output/audit_v1/slab_surrogate_ensemble_eval/", "output/audit_v1/slab_hybrid_enhanced_ensemble_eval/"],
+      "result_summary": "A 0.112318/0.117218, C 0.115480/0.129268 — exact match"
+    },
+    {
+      "id": "audit_active",
+      "phase": 0,
+      "name": "Active learning reproduction",
+      "status": "completed",
+      "config": "configs/audit_v1/slab_active_learning_model_c.json",
+      "outputs": ["output/audit_v1/slab_active_learning_model_c/"],
+      "result_summary": "2 rounds, full match"
+    },
+    {
+      "id": "audit_passive_vs_active",
+      "phase": 0,
+      "name": "Passive vs active study reproduction",
+      "status": "completed",
+      "config": "configs/audit_v1/slab_passive_vs_active_abc.json",
+      "outputs": ["output/audit_v1/slab_passive_vs_active_abc/"],
+      "result_summary": "gains exact match"
+    },
+    {
+      "id": "audit_inverse_design",
+      "phase": 0,
+      "name": "Inverse design comparison reproduction",
+      "status": "completed",
+      "config": "configs/audit_v1/slab_hybrid_inverse_design_comparison.json",
+      "outputs": ["output/audit_v1/slab_inverse_design_comparison/"],
+      "result_summary": "A 0.4732 / B 0.1653 / C 0.4238 — exact match; stored 'C > A > B' ordering ambiguous"
+    },
+    {
+      "id": "audit_uncertainty_id",
+      "phase": 0,
+      "name": "Uncertainty inverse design reproduction",
+      "status": "completed",
+      "config": "configs/audit_v1/slab_uncertainty_inverse_design.json",
+      "outputs": ["output/audit_v1/slab_uncertainty_inverse_design/"],
+      "result_summary": "full match"
+    }
+  ]
+}

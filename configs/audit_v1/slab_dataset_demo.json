@@ -1,0 +1,35 @@
+{
+  "dataset_name": "slab_surrogate_demo",
+  "base_case_config": "examples/configs/case_b_dielectric_slab.json",
+  "output_directory": "output/audit_v1/slab_family_dataset",
+  "seed": 7,
+  "num_designs": 18,
+  "wavelengths": {
+    "values": [
+      0.72,
+      0.76,
+      0.8,
+      0.84,
+      0.88,
+      0.92
+    ]
+  },
+  "parameters": {
+    "thickness": {
+      "min": 0.12,
+      "max": 0.46
+    },
+    "epsilon_real": {
+      "min": 1.4,
+      "max": 4.0
+    },
+    "epsilon_imag": 0.0
+  },
+  "split": {
+    "train": 0.67,
+    "val": 0.17,
+    "test": 0.16
+  },
+  "overwrite_output": true,
+  "write_vtk": false
+}

@@ -51,6 +51,9 @@ SourceType parseSourceType(const std::string& value) {
     if (value == "point") {
         return SourceType::Point;
     }
+    if (value == "manufactured") {
+        return SourceType::Manufactured;
+    }
     throw std::runtime_error("Unsupported source type: " + value);
 }
 
@@ -93,6 +96,8 @@ std::string sourceTypeToString(const SourceType value) {
             return "plane_wave_line";
         case SourceType::Point:
             return "point";
+        case SourceType::Manufactured:
+            return "manufactured";
     }
     return "unknown";
 }
@@ -181,6 +186,7 @@ SimulationConfig loadConfig(const std::filesystem::path& path) {
     config.grid.dy = grid.at("dy").get<double>();
     config.grid.origin_x = grid.value("origin_x", 0.0);
     config.grid.origin_y = grid.value("origin_y", 0.0);
+    config.grid.periodic_y = grid.value("periodic_y", false);
 
     if (!json.contains("physics")) {
         throw std::runtime_error("Configuration is missing the physics section.");
@@ -237,6 +243,15 @@ SimulationConfig loadConfig(const std::filesystem::path& path) {
         }
     }
 
+    if (json.contains("geometry")) {
+        const std::string averaging = json.at("geometry").value("averaging", "staircase");
+        if (averaging == "arithmetic") {
+            config.geometry_averaging = GeometryAveraging::Arithmetic;
+        } else if (averaging != "staircase") {
+            throw std::runtime_error("Unsupported geometry.averaging: " + averaging);
+        }
+    }
+
     if (!json.contains("source")) {
         throw std::runtime_error("Configuration is missing the source section.");
     }
@@ -252,6 +267,8 @@ SimulationConfig loadConfig(const std::filesystem::path& path) {
     config.source.i_index = source.value("i_index", 0);
     config.source.j_index = source.value("j_index", 0);
     config.source.gaussian_width_cells = source.value("gaussian_width_cells", 0.0);
+    config.source.manufactured_mode_x = source.value("manufactured_mode_x", 1);
+    config.source.manufactured_mode_y = source.value("manufactured_mode_y", 1);
 
     if (json.contains("monitors")) {
         const auto& monitors = json.at("monitors");
@@ -275,6 +292,19 @@ SimulationConfig loadConfig(const std::filesystem::path& path) {
         const auto& sweep = json.at("sweep");
         config.sweep.enabled = sweep.value("enabled", false);
         config.sweep.wavelengths = sweep.value("wavelengths", std::vector<double>{});
+    }
+
+    if (json.contains("observables")) {
+        const auto& observables = json.at("observables");
+        config.observables.report_legacy_proxies = observables.value("report_legacy_proxies", true);
+        if (observables.contains("reference")) {
+            const auto& reference = observables.at("reference");
+            config.observables.reference.enabled = reference.value("enabled", false);
+            config.observables.reference.homogeneous_reference =
+                reference.value("homogeneous_reference", true);
+            config.observables.reference.write_reference_field =
+                reference.value("write_reference_field", false);
+        }
     }
 
     config.source.y_min_index = resolveIndex(config.source.y_min_index, config.grid.ny, "source.y_min_index");
@@ -316,6 +346,7 @@ nlohmann::json configToJson(const SimulationConfig& config, const double wavelen
         {"dy", config.grid.dy},
         {"origin_x", config.grid.origin_x},
         {"origin_y", config.grid.origin_y},
+        {"periodic_y", config.grid.periodic_y},
     };
     json["physics"] = {
         {"wavelength", wavelength},
@@ -337,6 +368,11 @@ nlohmann::json configToJson(const SimulationConfig& config, const double wavelen
                   {"polynomial_order", config.physics.absorbing_layer.pml.polynomial_order},
               }},
          }},
+    };
+
+    json["geometry"] = {
+        {"averaging",
+         config.geometry_averaging == GeometryAveraging::Arithmetic ? "arithmetic" : "staircase"},
     };
 
     json["structures"] = nlohmann::json::array();
@@ -367,6 +403,8 @@ nlohmann::json configToJson(const SimulationConfig& config, const double wavelen
         {"i_index", config.source.i_index},
         {"j_index", config.source.j_index},
         {"gaussian_width_cells", config.source.gaussian_width_cells},
+        {"manufactured_mode_x", config.source.manufactured_mode_x},
+        {"manufactured_mode_y", config.source.manufactured_mode_y},
     };
 
     json["monitors"] = {
@@ -387,6 +425,16 @@ nlohmann::json configToJson(const SimulationConfig& config, const double wavelen
     json["sweep"] = {
         {"enabled", config.sweep.enabled},
         {"wavelengths", config.sweep.wavelengths},
+    };
+
+    json["observables"] = {
+        {"report_legacy_proxies", config.observables.report_legacy_proxies},
+        {"reference",
+         {
+             {"enabled", config.observables.reference.enabled},
+             {"homogeneous_reference", config.observables.reference.homogeneous_reference},
+             {"write_reference_field", config.observables.reference.write_reference_field},
+         }},
     };
 
     return json;

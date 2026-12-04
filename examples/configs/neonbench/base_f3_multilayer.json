@@ -1,0 +1,83 @@
+{
+  "simulation": {
+    "name": "neonbench_f3_multilayer_base",
+    "output_directory": "output/neonbench/f3",
+    "verbose": false,
+    "write_vtk": false
+  },
+  "grid": {
+    "nx": 161,
+    "ny": 41,
+    "dx": 0.025,
+    "dy": 0.025,
+    "periodic_y": true
+  },
+  "physics": {
+    "wavelength": 0.82,
+    "background_permittivity": 1.0,
+    "absorbing_layer": {
+      "enabled": true,
+      "mode": "pml",
+      "pml": {
+        "cells": 24,
+        "max_stretch": 4.0,
+        "polynomial_order": 2
+      }
+    }
+  },
+  "structures": [
+    {
+      "type": "rectangle",
+      "name": "stack_hl",
+      "center": [1.75, 0.5],
+      "size": [0.25, 1.0],
+      "permittivity": 4.0
+    },
+    {
+      "type": "rectangle",
+      "name": "stack_l",
+      "center": [2.0, 0.5],
+      "size": [0.25, 1.0],
+      "permittivity": 1.0
+    },
+    {
+      "type": "rectangle",
+      "name": "stack_hr",
+      "center": [2.25, 0.5],
+      "size": [0.25, 1.0],
+      "permittivity": 4.0
+    }
+  ],
+  "source": {
+    "type": "plane_wave_line",
+    "amplitude": 4.0,
+    "x_index": 24,
+    "y_min_index": 0,
+    "y_max_index": 39,
+    "incident_angle_deg": 0.0,
+    "phase_origin_x": 0.0,
+    "phase_origin_y": 0.5
+  },
+  "monitors": {
+    "enabled": true,
+    "left_x_index": 40,
+    "right_x_index": 120,
+    "y_min_index": 0,
+    "y_max_index": 39
+  },
+  "solver": {
+    "type": "sparse_lu"
+  },
+  "sweep": {
+    "enabled": false,
+    "wavelengths": []
+  },
+  "observables": {
+    "report_legacy_proxies": true,
+    "reference": {
+      "enabled": true,
+      "homogeneous_reference": true,
+      "write_reference_field": false
+    }
+  }
+}

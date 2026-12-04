@@ -1,0 +1,70 @@
+{
+  "simulation": {
+    "name": "neonbench_f5_circular_inclusion_base",
+    "output_directory": "output/neonbench/f5",
+    "verbose": false,
+    "write_vtk": false
+  },
+  "grid": {
+    "nx": 161,
+    "ny": 33,
+    "dx": 0.0125,
+    "dy": 0.0125,
+    "periodic_y": true
+  },
+  "physics": {
+    "wavelength": 0.82,
+    "background_permittivity": 1.0,
+    "absorbing_layer": {
+      "enabled": true,
+      "mode": "pml",
+      "pml": {
+        "cells": 24,
+        "max_stretch": 4.0,
+        "polynomial_order": 2
+      }
+    }
+  },
+  "structures": [
+    {
+      "type": "circle",
+      "name": "cylinder",
+      "center": [1.0, 0.2],
+      "size": [0.0, 0.0],
+      "radius": 0.05,
+      "permittivity": 2.56
+    }
+  ],
+  "source": {
+    "type": "plane_wave_line",
+    "amplitude": 4.0,
+    "x_index": 56,
+    "y_min_index": 0,
+    "y_max_index": 31,
+    "incident_angle_deg": 0.0,
+    "phase_origin_x": 0.0,
+    "phase_origin_y": 0.2
+  },
+  "monitors": {
+    "enabled": true,
+    "left_x_index": 68,
+    "right_x_index": 120,
+    "y_min_index": 0,
+    "y_max_index": 31
+  },
+  "solver": {
+    "type": "sparse_lu"
+  },
+  "sweep": {
+    "enabled": false,
+    "wavelengths": []
+  },
+  "observables": {
+    "report_legacy_proxies": true,
+    "reference": {
+      "enabled": true,
+      "homogeneous_reference": true,
+      "write_reference_field": false
+    }
+  }
+}

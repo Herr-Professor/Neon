@@ -53,6 +53,12 @@ AbsorberProfile AbsorbingLayer::buildProfile(const Grid2D& grid) const {
         profile.sx_half[static_cast<std::size_t>(i)] = stretchFromWeight(weight);
     }
 
+    // With periodic y-boundaries there are no y-walls to absorb and the y-stretch
+    // would break the uniformity of the seam; keep the y-profiles identity.
+    if (grid.periodicY()) {
+        return profile;
+    }
+
     for (int j = 0; j < grid.ny(); ++j) {
         const double weight = axisWeight(static_cast<double>(j), grid.ny(), config_.pml.cells);
         profile.sy_center[static_cast<std::size_t>(j)] = stretchFromWeight(weight);
@@ -89,8 +95,9 @@ const AbsorbingLayerConfig& AbsorbingLayer::config() const noexcept { return con
 double AbsorbingLayer::spongeWeightAt(const Grid2D& grid, const int i, const int j) const {
     const int d_left = i;
     const int d_right = grid.nx() - 1 - i;
-    const int d_bottom = j;
-    const int d_top = grid.ny() - 1 - j;
+    const int d_bottom = grid.periodicY() ? std::max(config_.sponge.cells, grid.ny()) : j;
+    const int d_top =
+        grid.periodicY() ? std::max(config_.sponge.cells, grid.ny()) : grid.ny() - 1 - j;
     const int d_min = std::min(std::min(d_left, d_right), std::min(d_bottom, d_top));
 
     if (d_min >= config_.sponge.cells) {

@@ -1,0 +1,32 @@
+{
+  "baseline_training_config": "configs/audit_v1/slab_surrogate_train.json",
+  "hybrid_training_config": "configs/audit_v1/slab_hybrid_train.json",
+  "enhanced_training_config": "configs/audit_v1/slab_hybrid_train_enhanced.json",
+  "baseline_ood_dataset_directory": "output/audit_v1/slab_family_dataset_ood",
+  "hybrid_ood_dataset_directory": "output/audit_v1/slab_hybrid_dataset_ood",
+  "output_directory": "output/audit_v1/slab_hybrid_enhanced_study",
+  "overwrite_output": true,
+  "train_design_counts": [
+    2,
+    4,
+    6,
+    8,
+    10,
+    12
+  ],
+  "subset_seeds": [
+    101,
+    202,
+    303
+  ],
+  "boundary_loss_weights": [
+    0.005,
+    0.01,
+    0.05
+  ],
+  "source_loss_weights": [
+    0.01,
+    0.05,
+    0.1
+  ]
+}

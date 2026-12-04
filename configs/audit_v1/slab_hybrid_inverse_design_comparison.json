@@ -1,0 +1,7 @@
+{
+  "baseline_config_path": "configs/audit_v1/slab_inverse_design_demo.json",
+  "hybrid_config_path": "configs/audit_v1/slab_hybrid_inverse_design_demo.json",
+  "enhanced_config_path": "configs/audit_v1/slab_hybrid_inverse_design_enhanced.json",
+  "output_directory": "output/audit_v1/slab_inverse_design_comparison",
+  "overwrite_output": true
+}

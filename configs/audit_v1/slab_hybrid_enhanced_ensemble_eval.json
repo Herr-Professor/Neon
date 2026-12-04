@@ -1,0 +1,11 @@
+{
+  "ensemble_manifest_path": "output/audit_v1/slab_hybrid_enhanced_ensemble/ensemble_manifest.json",
+  "dataset_directory": "output/audit_v1/slab_hybrid_dataset_benchmark",
+  "ood_dataset_directory": "output/audit_v1/slab_hybrid_dataset_ood_benchmark",
+  "output_directory": "output/audit_v1/slab_hybrid_enhanced_ensemble_eval",
+  "evaluate_splits": [
+    "val",
+    "test"
+  ],
+  "overwrite_output": true
+}

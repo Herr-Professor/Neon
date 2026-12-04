@@ -1,0 +1,222 @@
+{
+  "overwrite_output": false,
+  "min_train_samples": 4,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "calibration_split": "val_half",
+  "ensemble": {
+    "members": 5
+  },
+  "save_predictions": true,
+  "tuning_budget": "Declared per protocol section 5. Neural models (MLP, hybrid B, hybrid C): 4 candidates each, selected on the selection half of validation; ensemble members reuse the MLP's selection. Ridge: degree {1,2,3} x alpha (6). RF: min_samples_leaf {1,2,4}. GP: ARD Matern-5/2 hyperparameters by marginal likelihood (1 restart).",
+  "model_config": {
+    "ridge": {
+      "alphas": [
+        0.0001,
+        0.001,
+        0.01,
+        0.1,
+        1.0,
+        10.0
+      ],
+      "degrees": [
+        1,
+        2,
+        3
+      ]
+    },
+    "random_forest": {
+      "n_estimators": 300,
+      "min_samples_leaf": [
+        1,
+        2,
+        4
+      ]
+    },
+    "gaussian_process": {
+      "n_restarts": 1
+    },
+    "mlp": {
+      "model": {
+        "hidden_sizes": [
+          64,
+          64
+        ],
+        "activation": "tanh"
+      },
+      "training": {
+        "epochs": 1000,
+        "early_stopping_patience": 100,
+        "batch_size": 64,
+        "learning_rate": 0.001
+      },
+      "candidates": [
+        {
+          "model": {
+            "hidden_sizes": [
+              64,
+              64
+            ]
+          },
+          "training": {
+            "learning_rate": 0.001
+          }
+        },
+        {
+          "model": {
+            "hidden_sizes": [
+              64,
+              64
+            ]
+          },
+          "training": {
+            "learning_rate": 0.003
+          }
+        },
+        {
+          "model": {
+            "hidden_sizes": [
+              128,
+              128
+            ]
+          },
+          "training": {
+            "learning_rate": 0.001
+          }
+        },
+        {
+          "model": {
+            "hidden_sizes": [
+              128,
+              128
+            ]
+          },
+          "training": {
+            "learning_rate": 0.003
+          }
+        }
+      ]
+    },
+    "hybrid_b": {
+      "training": {
+        "epochs": 1000,
+        "early_stopping_patience": 100,
+        "batch_size": 64,
+        "learning_rate": 0.001
+      },
+      "activation": "tanh",
+      "candidates": [
+        {
+          "field_weight": 0.1,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.001
+          }
+        },
+        {
+          "field_weight": 0.1,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.003
+          }
+        },
+        {
+          "field_weight": 1.0,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.001
+          }
+        },
+        {
+          "field_weight": 1.0,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.003
+          }
+        }
+      ]
+    },
+    "hybrid_c": {
+      "training": {
+        "epochs": 1000,
+        "early_stopping_patience": 100,
+        "batch_size": 64,
+        "learning_rate": 0.001
+      },
+      "activation": "tanh",
+      "field_weight": 1.0,
+      "candidates": [
+        {
+          "physics_weight": 0.03,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.001
+          }
+        },
+        {
+          "physics_weight": 0.03,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.003
+          }
+        },
+        {
+          "physics_weight": 0.3,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.001
+          }
+        },
+        {
+          "physics_weight": 0.3,
+          "training": {
+            "epochs": 1000,
+            "early_stopping_patience": 100,
+            "batch_size": 64,
+            "learning_rate": 0.003
+          }
+        }
+      ]
+    }
+  },
+  "description": "NeonBench v1.1 (week 3) F5 final: tuned neural models, disjoint calibration split, Models B/C where a centerline window exists.",
+  "output_directory": "output/studies/neonbench_v1_1/F5_final",
+  "models": [
+    "ridge",
+    "random_forest",
+    "gaussian_process",
+    "mlp"
+  ],
+  "datasets": [
+    {
+      "path": "output/neonbench/F5/F5_final.h5"
+    }
+  ],
+  "train_design_budgets": [
+    8,
+    16,
+    32,
+    64,
+    128,
+    "all"
+  ]
+}

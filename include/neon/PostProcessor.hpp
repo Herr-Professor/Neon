@@ -18,6 +18,8 @@ struct LineSample {
     double phase{0.0};
     double forward_flux{0.0};
     double backward_flux{0.0};
+    Complex forward_amplitude{0.0, 0.0};
+    Complex backward_amplitude{0.0, 0.0};
 };
 
 struct SummaryMetrics {
@@ -36,6 +38,19 @@ struct SummaryMetrics {
     double benchmark_normalized_reflection{0.0};
     double left_reflection_ratio{0.0};
     double right_backscatter_ratio{0.0};
+    // Line-averaged complex wave amplitudes (homogeneous decomposition).
+    Complex forward_amplitude_left{0.0, 0.0};
+    Complex backward_amplitude_left{0.0, 0.0};
+    Complex forward_amplitude_right{0.0, 0.0};
+    Complex backward_amplitude_right{0.0, 0.0};
+    // Reference-normalized observables (filled by combineWithReference).
+    Complex reference_transmission_coefficient{0.0, 0.0};
+    Complex reference_reflection_coefficient{0.0, 0.0};
+    double transmission{0.0};
+    double reflection{0.0};
+    double energy_closure_error{0.0};
+    double absorption{0.0};
+    bool has_reference_observables{false};
 };
 
 struct PostProcessResult {
@@ -52,9 +67,21 @@ struct PostProcessResult {
 
 class PostProcessor {
   public:
-    PostProcessor(const Grid2D& grid, const PhysicsSpec& physics, const MonitorSpec& monitors);
+    PostProcessor(
+        const Grid2D& grid,
+        const PhysicsSpec& physics,
+        const MonitorSpec& monitors,
+        double incident_angle_deg = 0.0
+    );
 
     [[nodiscard]] PostProcessResult analyze(const VectorXcd& field) const;
+
+    // Combines a structure solve with its reference solve into reference-normalized
+    // observables. The reference amplitudes must be line-averaged complex wave
+    // amplitudes of the *incident* field at the monitor positions. Modifies
+    // structure_result.metrics in place.
+    void combineWithReference(PostProcessResult& structure_result, const PostProcessResult& reference_result)
+        const;
 
   private:
     [[nodiscard]] LineSample buildLineSample(
@@ -69,6 +96,7 @@ class PostProcessor {
     Grid2D grid_;
     PhysicsSpec physics_;
     MonitorSpec monitors_;
+    double incident_angle_deg_{0.0};
 };
 
 }  // namespace neon
